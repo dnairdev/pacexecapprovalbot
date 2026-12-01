@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: pacexecapprovalbot
+    runtime: node
+    plan: starter
+    region: virginia
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: ALLOWED_EMAILS
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

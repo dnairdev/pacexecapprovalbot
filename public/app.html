@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <title>PACExecApproval</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><span class="logo">P</span><span>PACExecApproval</span></div>
+      <div class="nav-label">Decisions</div>
+      <nav class="nav" id="nav"></nav>
+      <div class="spacer"></div>
+      <div class="userbox">
+        <div class="email" id="me">&nbsp;</div>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="page-head">
+        <div>
+          <h1 id="title"></h1>
+          <div class="sub" id="subtitle"></div>
+        </div>
+        <div class="head-actions">
+          <span id="evalcount"></span>
+          <button class="linkbtn" id="refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div id="kpis" class="kpis"></div>
+      <div id="calib" class="calib hidden"></div>
+      <div class="toolbar" id="toolbar"></div>
+      <div class="table-wrap"><table class="data" id="tbl"></table></div>
+    </main>
+  </div>
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" role="dialog" aria-label="Details">
+    <div class="drawer-head">
+      <div><h2 id="d-title"></h2><div class="sub" id="d-sub"></div></div>
+      <button class="x" id="d-close" type="button" aria-label="Close">&times;</button>
+    </div>
+    <div class="drawer-body" id="d-body"></div>
+  </aside>
+  <script src="/app.js"></script>
+</body>
+</html>
