@@ -25,134 +25,128 @@
   function pctText(v) { return v === null || v === undefined ? '—' : v + '%'; }
 
   // ---------- pills ----------
-  function decisionPill(d) {
-    if (!d) return h('span', { class: 'pill gray', text: '—' });
-    return h('span', { class: 'pill ' + (d === 'Approved' ? 'green' : d === 'Denied' ? 'red' : 'gray'), text: d });
+  function decisionPill(d, s) {
+    if (!d) return h('span', { class: 'pill rec none', text: '—' });
+    var lower = d === 'Approved' ? 'approve' : d === 'Denied' ? 'deny' : d.toLowerCase();
+    return h('span', { class: 'pill rec ' + (d === 'Approved' ? 'approve' : d === 'Denied' ? 'deny' : 'info'), text: lower });
   }
   function strengthTag(s) {
     if (!s) return null;
-    return h('span', { class: 'tag ' + (s === 'Firm' ? 'firm' : 'border'), text: s });
+    return h('span', { class: 'chip ' + (s === 'Firm' ? '' : 'amber'), style: 'margin-left:8px', text: s.toLowerCase() });
+  }
+  function laneLabel(l) {
+    if (l === 'Auto-Approve Ready') return ['AUTO-APPROVE', 'emerald'];
+    if (l === 'Suggested Deny') return ['SUGGESTED DENY', 'neutral'];
+    if (l.indexOf('Relationship') >= 0) return ['RELATIONSHIP', 'orange'];
+    if (l.indexOf('Watch') >= 0) return ['WATCH CATEGORY', 'peri'];
+    if (l.indexOf('Athlete') >= 0) return ['ATHLETE ROUTING', 'peri'];
+    if (l.indexOf('Human Review') >= 0) return ['HUMAN REVIEW', 'peri'];
+    return [l.toUpperCase(), 'gray'];
   }
   function lanePill(l) {
-    if (!l) return h('span', { class: 'pill gray', text: '—' });
-    var cls = 'gray';
-    if (l === 'Auto-Approve Ready') cls = 'green';
-    else if (l === 'Suggested Deny') cls = 'red';
-    else if (l.indexOf('Lean Approve') >= 0) cls = 'blue';
-    else if (l.indexOf('Watch') >= 0) cls = 'amber';
-    else if (l.indexOf('Athlete') >= 0) cls = 'violet';
-    else if (l.indexOf('Relationship') >= 0) cls = 'violet';
-    return h('span', { class: 'pill ' + cls, text: l });
+    if (!l) return h('span', { class: 'pill lane gray', text: '—' });
+    var x = laneLabel(l);
+    return h('span', { class: 'pill lane ' + x[1], title: l, text: x[0] });
   }
   function changePill(c) {
-    if (!c) return h('span', { class: 'pill gray', text: '—' });
-    if (/^Unchanged/i.test(c)) return h('span', { class: 'pill gray', text: 'Unchanged' });
-    var cls = /Approved -> Denied/.test(c) ? 'red' : /Denied -> Approved/.test(c) ? 'green' : 'violet';
-    return h('span', { class: 'pill ' + cls, text: c.replace(' -> ', ' → ') });
+    if (!c) return h('span', { class: 'chip', text: '—' });
+    if (/^Unchanged/i.test(c)) return h('span', { class: 'chip', text: 'unchanged' });
+    var cls = /Approved -> Denied/.test(c) ? 'red' : /Denied -> Approved/.test(c) ? 'green' : 'amber';
+    return h('span', { class: 'chip ' + cls, text: c.replace(' -> ', ' → ') });
   }
   function boolPill(v, yes, no) {
-    return h('span', { class: 'pill ' + (v ? 'green' : 'gray'), text: v ? yes : no });
+    return h('span', { class: 'chip ' + (v ? 'green' : ''), text: v ? yes : no });
   }
-  function stagePill(s) { return h('span', { class: 'pill gray', text: dash(s) }); }
-  function who(r) {
-    var sub = [r.email, r.organization].filter(Boolean).join(' · ');
+  function stagePill(s) { return h('span', { class: 'chip', text: dash(s) }); }
+
+  // ---------- table cells ----------
+  function stageCell(r) { return h('div', { class: 'stage', text: dash(r.stage) }); }
+  function applicantCell(r) {
+    var sub = r.title || r.organization || '';
+    if (r.title && r.organization) sub = r.title + ' · ' + r.organization;
     return h('div', { class: 'who' }, [
       h('div', { class: 'nm', text: r.name || '—' }),
-      h('div', { class: 'sub', text: sub || (r.title || '—') })
+      h('div', { class: 'em', title: r.email || '', text: r.email || '—' }),
+      h('div', { class: 'org', title: sub, text: sub || '—' })
     ]);
   }
-  function decisionCell(r) {
-    return h('div', { class: 'stack' }, [h('div', null, [decisionPill(r.decision), strengthTag(r.strength)])]);
+  function recCell(r) {
+    var kids = [decisionPill(r.decision)];
+    if (r.auto_approve) kids.push(h('span', { class: 'auto', text: 'AUTO' }));
+    if (r.decision && r.strength === 'Borderline') kids.push(h('span', { class: 'bl', text: 'borderline' }));
+    return h('div', { class: 'recwrap' }, kids);
   }
-  function reasonCell(r) { return h('div', { class: 'trunc', text: r.reason || '—' }); }
+  function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
+  function reasonCell(r) { return h('div', { class: 'reason trunc', title: r.reason || '', text: r.reason || '—' }); }
+  function laneCell(r) { return lanePill(r.lane); }
 
-  // ---------- view configs ----------
   var revisedCols = [
-    { label: 'Applicant', render: who },
-    { label: 'Title', render: function (r) { return h('div', { class: 'trunc', text: dash(r.title) }); } },
-    { label: 'Lane', render: function (r) { return lanePill(r.lane); } },
-    { label: 'Revised', render: decisionCell },
-    { label: 'Conf.', render: function (r) { return h('span', { class: 'num', text: pctText(r.confidence) }); } },
-    { label: 'Change', render: function (r) { return changePill(r.change); } },
-    { label: 'Gates failed', render: function (r) { return h('span', { class: 'num muted', text: r.gates_failed_count + ' / 10' }); } },
-    { label: 'Reason', render: reasonCell }
+    { label: 'Board stage', render: stageCell },
+    { label: 'Applicant', render: applicantCell },
+    { label: 'Lane', render: laneCell },
+    { label: 'Recommendation', render: recCell },
+    { label: 'Confidence', render: confCell },
+    { label: 'Reason', render: reasonCell, td: 'reason-td' }
   ];
   var v8Cols = [
-    { label: 'Applicant', render: who },
-    { label: 'Title', render: function (r) { return h('div', { class: 'trunc', text: dash(r.title) }); } },
-    { label: 'Decision', render: decisionCell },
-    { label: 'Conf.', render: function (r) { return h('span', { class: 'num', text: pctText(r.confidence) }); } },
-    { label: 'Score', render: function (r) { return h('span', { class: 'num', text: r.weighted_score === null ? '—' : r.weighted_score.toFixed(2) }); } },
-    { label: 'Framework', render: function (r) { return h('span', { class: 'pill gray', text: dash(r.framework_outcome) }); } },
-    { label: 'Scope', render: function (r) { return h('div', { class: 'trunc', text: dash(r.in_scope_group) }); } },
-    { label: 'Reason', render: reasonCell }
+    { label: 'Board stage', render: function (r) { return h('div', { class: 'stage', text: r.stage || dash(r.in_scope_group) }); } },
+    { label: 'Applicant', render: applicantCell },
+    { label: 'Framework', render: function (r) {
+      var f = r.framework_outcome || '';
+      return h('span', { class: 'pill lane peri', title: f, text: (f || '—').toUpperCase() });
+    } },
+    { label: 'Recommendation', render: recCell },
+    { label: 'Confidence', render: confCell },
+    { label: 'Reason', render: reasonCell, td: 'reason-td' }
   ];
   var auditCols = [
-    { label: 'Applicant', render: who },
-    { label: 'Board stage', render: function (r) { return stagePill(r.stage); } },
-    { label: 'Outcome group', render: function (r) {
-      var cls = /^Approved/.test(r.outcome_group) ? 'green' : /^Denied/.test(r.outcome_group) ? 'red' : 'blue';
-      return h('span', { class: 'pill ' + cls, text: dash(r.outcome_group) });
+    { label: 'Board stage', render: stageCell },
+    { label: 'Applicant', render: applicantCell },
+    { label: 'Lane', render: function (r) {
+      if (r.lane) return lanePill(r.lane);
+      return h('span', { class: 'pill lane gray', title: r.outcome_group, text: dash((r.outcome_group || '').split(' (')[0]).toUpperCase() });
     } },
-    { label: 'Category', render: function (r) { return h('div', { class: 'trunc', text: dash(r.category) }); } },
-    { label: 'Bot', render: function (r) { return r.bot_decision ? h('div', null, [decisionPill(r.bot_decision), h('span', { class: 'tag', text: pctText(r.bot_confidence) })]) : h('span', { class: 'muted', text: 'not scored' }); } },
-    { label: 'V2 gates', render: function (r) { return boolPill(r.v2_pass, 'Pass', 'Fail'); } },
-    { label: 'V2.1 gates', render: function (r) { return boolPill(r.v21_pass, 'Pass', 'Fail'); } }
+    { label: 'Recommendation', render: function (r) {
+      var d = r.decision || r.bot_decision;
+      return recCell({ decision: d, strength: r.decision ? r.strength : '', auto_approve: false });
+    } },
+    { label: 'Confidence', render: function (r) { return confCell({ confidence: r.decision ? r.confidence : r.bot_confidence }); } },
+    { label: 'Reason', render: function (r) {
+      var txt = r.reason || (r.v21_pass ? 'Passes V2.1 gates 2–10' : r.v21_failed ? 'Failed: ' + r.v21_failed : r.outcome_group);
+      return h('div', { class: 'reason trunc', title: txt, text: dash(txt) });
+    }, td: 'reason-td' }
   ];
-
-  function kpi(label, value, cls, note) {
-    return { label: label, value: value, cls: cls || '', note: note || '' };
-  }
 
   var VIEWS = [
     {
       key: 'unreviewed', nav: 'Unreviewed', title: 'Unreviewed',
+      navSub: function (c) { return c + ' awaiting review'; },
       subtitle: 'Applications still at the App Submitted stage, scored with the revised fit-only framework.',
-      cols: revisedCols, kind: 'revised',
-      filters: ['decision', 'lane', 'change'],
-      kpis: function (s) { return [
-        kpi('Total Unreviewed', s.total), kpi('Auto-Approve Ready', s.auto_approve, 'violet'),
-        kpi('Approved', s.approved, 'green'), kpi('Denied', s.denied, 'red')]; }
+      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change']
     },
     {
       key: 'revised', nav: 'Revised Decisions', title: 'Revised Decisions',
+      navSub: function (c) { return 'All ' + c + ' scored applicants'; },
       subtitle: 'Every deal scored with the revised framework, with the lane assignment and any change from the prior decision.',
-      cols: revisedCols, kind: 'revised',
-      filters: ['decision', 'lane', 'change'],
-      kpis: function (s) { return [
-        kpi('Total Scored', s.total), kpi('Auto-Approve Ready', s.auto_approve, 'violet'),
-        kpi('Approved', s.approved, 'green'), kpi('Denied', s.denied, 'red'),
-        kpi('Decision Flips', s.flipped, 'amber', s.changed + ' changed or reclassified')]; }
+      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change']
     },
     {
       key: 'audit', nav: 'Calibration Audit', title: 'Calibration Audit',
+      navSub: function (c, s) { return s ? s.audit.decided + ' decided + ' + s.audit.unreviewed + ' unreviewed' : c + ' deals'; },
       subtitle: 'All decided deals plus the unreviewed queue, checked against the V2 and V2.1 all-approvals gates.',
-      cols: auditCols, kind: 'audit',
-      filters: ['outcome_group', 'v2', 'v21', 'bot'],
-      kpis: function (s) { var a = s.audit; return [
-        kpi('Total Deals', a.total), kpi('Decided', a.decided, '', a.organic + ' organic · ' + a.early + ' early · ' + a.comped + ' comped · ' + a.denied + ' denied'),
-        kpi('Unreviewed', a.unreviewed, 'violet'),
-        kpi('V2.1 Recall', pctText(a.v21.recall_pct), 'green', a.v21.true_positives + ' of ' + a.v21.positives + ' non-comped approvals'),
-        kpi('V2.1 Precision', pctText(a.v21.precision_pct), 'green', a.v21.false_positives + ' false positive')]; },
-      calib: true
+      cols: auditCols, kind: 'audit', filters: ['outcome_group', 'v2', 'v21', 'bot'], calib: true
     },
     {
-      key: 'applicants', nav: 'Historical Applicants', title: 'Historical Applicants',
+      key: 'applicants', nav: 'Applicants', title: 'Applicants',
+      navSub: function () { return 'Historical Executive Circle'; },
       subtitle: 'Prior applicant decisions (v8 framework).',
-      cols: v8Cols, kind: 'v8',
-      filters: ['decision', 'strength', 'flipped'],
-      kpis: function (s) { return [
-        kpi('Applicants', s.total), kpi('Approved', s.approved, 'green'), kpi('Denied', s.denied, 'red'),
-        kpi('Borderline', s.borderline, 'amber'), kpi('Flipped vs v7', s.flipped, 'violet')]; }
+      cols: v8Cols, kind: 'v8', filters: ['decision', 'strength', 'flipped']
     },
     {
       key: 'blc', nav: 'BLC Invitees', title: 'BLC Invitees',
+      navSub: function () { return 'BLC invitee evaluations'; },
       subtitle: 'Decisions for BLC invitees (v8 framework).',
-      cols: v8Cols, kind: 'v8',
-      filters: ['decision', 'strength', 'flipped', 'scope'],
-      kpis: function (s) { return [
-        kpi('Invitees', s.total), kpi('Approved', s.approved, 'green'), kpi('Denied', s.denied, 'red'),
-        kpi('Borderline', s.borderline, 'amber'), kpi('Flipped vs v7', s.flipped, 'violet')]; }
+      cols: v8Cols, kind: 'v8', filters: ['decision', 'strength', 'flipped', 'scope']
     }
   ];
 
@@ -177,13 +171,15 @@
   }
 
   // ---------- nav ----------
+  var navSummary = {};
   function renderNav() {
     var nav = $('nav'); clear(nav);
     VIEWS.forEach(function (v) {
+      var c = counts[v.key];
       nav.appendChild(h('button', {
         type: 'button', class: v.key === state.view ? 'active' : '',
         onclick: function () { switchView(v.key); }
-      }, [h('span', { text: v.nav }), h('span', { class: 'count', text: counts[v.key] === undefined ? '' : String(counts[v.key]) })]));
+      }, [h('span', { class: 'nt', text: v.nav }), h('span', { class: 'ns', text: c === undefined ? '' : v.navSub(c, navSummary[v.key]) })]));
     });
   }
   function switchView(key) {
@@ -245,7 +241,7 @@
   }
   function updateCount(d) {
     var rc = $('rc'); if (!rc || !d) return;
-    rc.textContent = d.count === d.total ? d.total + ' rows' : d.count + ' of ' + d.total + ' rows';
+    rc.textContent = d.count === d.total ? '' : 'filtered from ' + d.total;
   }
 
   function exportCsv() {
@@ -268,25 +264,12 @@
       .then(function () { btn.disabled = false; });
   }
 
-  // ---------- KPIs / calibration ----------
-  function renderKpis(d) {
-    var box = $('kpis'); clear(box);
-    cfg().kpis(d.summary).forEach(function (k) {
-      box.appendChild(h('div', { class: 'kpi ' + k.cls }, [
-        h('div', { class: 'k-label', text: k.label }),
-        h('div', { class: 'k-value', text: String(k.value === null || k.value === undefined ? '—' : k.value) }),
-        k.note ? h('div', { class: 'k-note', text: k.note }) : null
-      ]));
-    });
-  }
-  function gateRow(label, g, hl) {
-    return h('tr', { class: hl ? 'hl' : '' }, [
-      h('td', null, [label]),
-      h('td', { text: g.true_positives + ' / ' + g.positives }),
-      h('td', { class: hl ? 'big-green' : '', text: pctText(g.recall_pct) }),
-      h('td', { text: String(g.false_positives) }),
-      h('td', { class: hl ? 'big-green' : '', text: pctText(g.precision_pct) }),
-      h('td', { text: String(g.unreviewed_pass) })
+  // ---------- calibration summary (inline, Calibration Audit only) ----------
+  function gateSpan(label, g, hl) {
+    return h('span', { class: hl ? 'hl' : '' }, [
+      label + ': ', h('b', { text: g.true_positives + '/' + g.positives }), ' caught · recall ',
+      h('b', { text: pctText(g.recall_pct) }), ' · precision ', h('b', { text: pctText(g.precision_pct) }),
+      ' · ' + g.false_positives + ' false positive' + (g.false_positives === 1 ? '' : 's')
     ]);
   }
   function renderCalib(d) {
@@ -294,25 +277,10 @@
     if (!cfg().calib) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     var a = d.summary.audit;
-    var gateCard = h('div', { class: 'card' }, [
-      h('h3', { text: 'All-approvals gate: V2 vs V2.1' }),
-      h('div', { class: 'hint', text: 'Recall = non-comped approvals (organic + early) that pass gates 2–10. Precision = passing deals that were approved rather than denied. Comped approvals are excluded.' }),
-      h('table', { class: 'mini' }, [
-        h('thead', null, [h('tr', null, ['Gate set', 'Caught', 'Recall', 'False +', 'Precision', 'Unreviewed pass'].map(function (t) { return h('th', { text: t }); }))]),
-        h('tbody', null, [gateRow('V2 gates 2–10', a.v2, false), gateRow('V2.1 gates 2–10', a.v21, true)])
-      ])
-    ]);
-    var max = 1;
-    Object.keys(a.by_outcome).forEach(function (k) { if (a.by_outcome[k] > max) max = a.by_outcome[k]; });
-    var bars = h('div', { class: 'bars' }, Object.keys(a.by_outcome).sort(function (x, y) { return a.by_outcome[y] - a.by_outcome[x]; }).map(function (k) {
-      return h('div', { class: 'bar-row' }, [
-        h('div', { class: 'lbl', title: k, text: k }),
-        h('div', { class: 'bar-track' }, [h('div', { class: 'bar-fill', style: 'width:' + Math.round(100 * a.by_outcome[k] / max) + '%' })]),
-        h('div', { class: 'n', text: String(a.by_outcome[k]) })
-      ]);
-    }));
-    var distCard = h('div', { class: 'card' }, [h('h3', { text: 'Deals by outcome group' }), h('div', { class: 'hint', text: a.total + ' deals total' }), bars]);
-    box.appendChild(gateCard); box.appendChild(distCard);
+    box.appendChild(h('span', { class: 'lead', text: 'All-approvals gate' }));
+    box.appendChild(gateSpan('V2 gates 2–10', a.v2, false));
+    box.appendChild(gateSpan('V2.1 gates 2–10', a.v21, true));
+    box.appendChild(h('span', { text: 'Non-comped approvals only (' + a.organic + ' organic + ' + a.early + ' early); ' + a.comped + ' comped excluded.' }));
   }
 
   // ---------- table ----------
@@ -325,7 +293,7 @@
     }
     d.rows.forEach(function (r) {
       var tr = h('tr', { tabindex: '0', 'data-id': r.id, class: state.selected === r.id ? 'sel' : '' },
-        c.cols.map(function (col) { return h('td', null, [col.render(r)]); }));
+        c.cols.map(function (col) { return h('td', { class: col.td || '' }, [col.render(r)]); }));
       tr.addEventListener('click', function () { openDrawer(r, tr); });
       tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(r, tr); } });
       body.appendChild(tr);
@@ -348,7 +316,7 @@
     return h('div', { class: 'box' }, [
       h('div', { class: 't', text: title }),
       h('div', null, [decisionPill(decision), strengthTag(strength)]),
-      h('div', { class: 'conf' }, [conf === null || conf === undefined ? '—' : conf + '%', h('small', { text: ' confidence' })])
+      h('div', { class: 'cf' }, [conf === null || conf === undefined ? '—' : conf + '%', h('small', { text: ' confidence' })])
     ]);
   }
   function gatesNode(gates, note) {
@@ -388,8 +356,8 @@
       ['Endorsed', r.endorsed], ['Endorsed by', r.endorsed_by], ['Record source', r.record_source]
     ])));
     kids.push(sec('Gate pass / fail', gatesNode(r.gates)));
-    if (r.answer_excerpt) kids.push(sec('Application answer', h('div', { class: 'reason', text: r.answer_excerpt })));
-    kids.push(sec('Full reasoning', h('div', { class: 'reason', text: dash(r.reason) })));
+    if (r.answer_excerpt) kids.push(sec('Application answer', h('div', { class: 'reason-box', text: r.answer_excerpt })));
+    kids.push(sec('Full reasoning', h('div', { class: 'reason-box', text: dash(r.reason) })));
     return kids;
   }
   function drawerAudit(r) {
@@ -417,8 +385,8 @@
     ])));
     kids.push(sec('V2 gates 2–10 (pass / fail)', gatesNode(r.v2_gates)));
     kids.push(sec('V2.1 gates 2–10 (pass / fail)', gatesNode(r.v21_gates)));
-    if (r.answer_excerpt) kids.push(sec('Application answer', h('div', { class: 'reason', text: r.answer_excerpt })));
-    if (r.reason) kids.push(sec('Full reasoning', h('div', { class: 'reason', text: r.reason })));
+    if (r.answer_excerpt) kids.push(sec('Application answer', h('div', { class: 'reason-box', text: r.answer_excerpt })));
+    if (r.reason) kids.push(sec('Full reasoning', h('div', { class: 'reason-box', text: r.reason })));
     return kids;
   }
   function drawerV8(r) {
@@ -428,7 +396,7 @@
       h('div', { class: 'box' }, [
         h('div', { class: 't', text: 'Framework' }),
         h('div', null, [h('span', { class: 'pill gray', text: dash(r.framework_outcome) })]),
-        h('div', { class: 'conf' }, [r.weighted_score === null ? '—' : r.weighted_score.toFixed(2), h('small', { text: ' weighted score' })])
+        h('div', { class: 'cf' }, [r.weighted_score === null ? '—' : r.weighted_score.toFixed(2), h('small', { text: ' weighted score' })])
       ])
     ])));
     kids.push(sec('Change from v7', kv([['Flipped', boolPill(r.flipped, 'Yes', 'No')], ['Detail', r.change_from_v7]])));
@@ -443,8 +411,8 @@
       return h('div', { class: 'rate' }, [h('div', { class: 'rk', text: x[0] }), h('div', { class: 'rv', text: dash(x[1]) })]);
     }))));
     kids.push(sec('Gate pass / fail', h('div', { class: 'muted', text: 'Gate breakdown is not part of the v8 framework; see weighted score and ratings above.' })));
-    kids.push(sec('Full reasoning', h('div', { class: 'reason', text: dash(r.reason) })));
-    if (r.discovery_needs) kids.push(sec('Discovery call needs', h('div', { class: 'reason', text: r.discovery_needs })));
+    kids.push(sec('Full reasoning', h('div', { class: 'reason-box', text: dash(r.reason) })));
+    if (r.discovery_needs) kids.push(sec('Discovery call needs', h('div', { class: 'reason-box', text: r.discovery_needs })));
     return kids;
   }
 
@@ -478,15 +446,15 @@
     api('/api/views/' + encodeURIComponent(state.view) + qs()).then(function (d) {
       if (my !== state.seq) return;
       state.data = d;
-      counts[state.view] = d.total;
+      counts[state.view] = d.total; navSummary[state.view] = d.summary;
       var c = cfg();
       $('title').textContent = c.title;
       $('subtitle').textContent = c.subtitle;
-      $('evalcount').textContent = d.total + ' evaluations';
+      $('evalcount').textContent = d.count + ' evaluations';
       document.title = c.title + ' · PACExecApproval';
       renderNav();
       if (full) { $('toolbar').removeAttribute('data-view'); }
-      renderKpis(d); renderCalib(d); renderToolbar(d); renderTable(d);
+      renderCalib(d); renderToolbar(d); renderTable(d);
     }).catch(function (e) {
       if (e.message === 'unauthenticated') return;
       clear($('tbl'));
@@ -508,7 +476,7 @@
   renderNav();
   api('/api/me').then(function (m) { $('me').textContent = m.email; }).catch(function () {});
   api('/api/views').then(function (vs) {
-    vs.forEach(function (v) { counts[v.key] = v.count; });
+    vs.forEach(function (v) { counts[v.key] = v.count; navSummary[v.key] = v.summary; });
     renderNav();
   }).catch(function () {});
   load(true);

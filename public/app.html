@@ -11,29 +11,28 @@
 <body>
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand"><span class="logo">P</span><span>PACExecApproval</span></div>
-      <div class="nav-label">Decisions</div>
+      <div class="brand">
+        <span class="logo">PAC</span>
+        <div><div class="t">PACExecApproval</div><div class="s">Pro Athlete Community</div></div>
+      </div>
       <nav class="nav" id="nav"></nav>
-      <div class="spacer"></div>
       <div class="userbox">
-        <div class="email" id="me">&nbsp;</div>
-        <button class="linkbtn" id="signout" type="button">Sign out</button>
+        <div class="usercard">
+          <div class="email" id="me">&nbsp;</div>
+          <button class="linkbtn" id="signout" type="button">Sign out</button>
+        </div>
       </div>
     </aside>
     <main class="main">
       <div class="page-head">
-        <div>
-          <h1 id="title"></h1>
-          <div class="sub" id="subtitle"></div>
-        </div>
-        <div class="head-actions">
-          <span id="evalcount"></span>
-          <button class="linkbtn" id="refresh" type="button">Refresh</button>
-        </div>
+        <h1 id="title"></h1>
+        <div class="sub" id="subtitle"></div>
       </div>
-      <div id="kpis" class="kpis"></div>
-      <div id="calib" class="calib hidden"></div>
-      <div class="toolbar" id="toolbar"></div>
+      <div class="strip" id="strip">
+        <div class="left" id="toolbar"></div>
+        <div class="right"><span id="evalcount"></span><button class="linkbtn" id="refresh" type="button">Refresh</button></div>
+      </div>
+      <div id="calib" class="summary-bar hidden"></div>
       <div class="table-wrap"><table class="data" id="tbl"></table></div>
     </main>
   </div>

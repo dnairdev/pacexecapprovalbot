@@ -584,7 +584,7 @@ app.get('/api/me', (req, res) => res.json({ email: req.user.email }));
 
 app.get('/api/views', (req, res) => {
   res.json(
-    Object.entries(VIEWS).map(([key, v]) => ({ key, title: v.title, count: v.rows.length }))
+    Object.entries(VIEWS).map(([key, v]) => ({ key, title: v.title, count: v.rows.length, summary: summarize(key) }))
   );
 });
 
