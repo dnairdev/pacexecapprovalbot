@@ -27,7 +27,6 @@ DASHBOARD_PASSWORD='choose-a-password' npm start   # http://localhost:3000
 | Name | Required | Notes |
 | --- | --- | --- |
 | `DASHBOARD_PASSWORD` | yes | The server refuses to start without it. |
-| `ALLOWED_EMAILS` | no | Comma-separated, case-insensitive. Default `diya@proathletecommunity.com`. |
 | `SESSION_SECRET` | in production | Random per-process fallback only when `NODE_ENV` is not `production`. |
 | `NODE_ENV` | no | `production` enables secure cookies and HSTS. |
 | `PORT` | no | Default 3000 (Render sets it). |
@@ -36,7 +35,7 @@ DASHBOARD_PASSWORD='choose-a-password' npm start   # http://localhost:3000
 
 - CSVs in `data/` are loaded server-side only and are never served statically; all data is behind authenticated `/api/*`.
 - Signed `httpOnly`, `sameSite=lax` session cookie (`secure` in production / HTTPS), 12-hour lifetime.
-- Constant-time password comparison, in-memory login rate limiting (5 failures / 15 min per IP and per email).
+- Any valid email address can sign in with the shared dashboard password. Constant-time password comparison, in-memory login rate limiting (5 failures / 15 min per IP and per email).
 - `X-Robots-Tag: noindex, nofollow`, `/robots.txt` disallows everything, strict CSP.
 - `/healthz` is the only unauthenticated endpoint besides the sign-in page.
 
@@ -79,4 +78,4 @@ lanes, and accuracy against human PAC decisions.
 ## Deploy on Render
 
 `render.yaml` defines the `pacexecapprovalbot` web service (Node, starter plan, Virginia). When creating the Blueprint,
-set `DASHBOARD_PASSWORD` and `ALLOWED_EMAILS`; `SESSION_SECRET` is generated automatically.
+set `DASHBOARD_PASSWORD`; `SESSION_SECRET` is generated automatically.

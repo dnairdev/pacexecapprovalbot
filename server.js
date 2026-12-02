@@ -29,11 +29,6 @@ if (!SESSION_SECRET) {
   console.warn('SESSION_SECRET not set; using a random per-process secret (non-production only).');
 }
 
-const ALLOWED_EMAILS = (process.env.ALLOWED_EMAILS || 'diya@proathletecommunity.com')
-  .split(',')
-  .map((s) => s.trim().toLowerCase())
-  .filter(Boolean);
-
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const COOKIE_NAME = 'pacexec_session';
 
@@ -603,6 +598,13 @@ function safeEqual(a, b) {
   // hash both so lengths always match; timingSafeEqual is constant-time
   return crypto.timingSafeEqual(sha256(a), sha256(b));
 }
+function isValidEmail(email) {
+  if (!email || typeof email !== 'string') return false;
+  const t = email.trim().toLowerCase();
+  if (!t || t.length > 254 || /\s/.test(t)) return false;
+  // Practical format check: local@domain with a dot in the domain.
+  return /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i.test(t);
+}
 function sign(payload) {
   return crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
 }
@@ -623,8 +625,8 @@ function readToken(token) {
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (!p || typeof p.e !== 'string' || typeof p.x !== 'number' || p.x < Date.now()) return null;
-    if (!ALLOWED_EMAILS.includes(p.e.toLowerCase())) return null;
-    return { email: p.e };
+    if (!isValidEmail(p.e)) return null;
+    return { email: p.e.trim().toLowerCase() };
   } catch (_) {
     return null;
   }
@@ -746,14 +748,15 @@ app.post('/api/login', (req, res) => {
   const ip = req.ip || 'unknown';
   const keys = [`ip:${ip}`, `em:${email}`];
 
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'Enter a valid email address' });
+  }
   if (isLimited(keys)) {
     res.setHeader('Retry-After', String(Math.ceil(FAIL_WINDOW_MS / 1000)));
     return res.status(429).json({ error: 'Too many attempts. Try again later.' });
   }
-  // evaluate both checks without short-circuiting
   const pwOk = safeEqual(password, DASHBOARD_PASSWORD);
-  const emailOk = ALLOWED_EMAILS.includes(email);
-  if (!(pwOk && emailOk)) {
+  if (!pwOk) {
     recordFail(keys);
     return res.status(401).json({ error: 'Invalid email or password' });
   }

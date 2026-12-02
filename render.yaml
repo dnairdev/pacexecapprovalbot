@@ -12,7 +12,5 @@ services:
         value: production
       - key: DASHBOARD_PASSWORD
         sync: false
-      - key: ALLOWED_EMAILS
-        sync: false
       - key: SESSION_SECRET
         generateValue: true
