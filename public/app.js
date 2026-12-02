@@ -25,10 +25,19 @@
   function pctText(v) { return v === null || v === undefined ? '—' : v + '%'; }
 
   // ---------- pills ----------
-  function decisionPill(d, s) {
+  function recKind(r) {
+    if (r.recommendation) return r.recommendation;
+    if (r.strength === 'Borderline') return 'Request more info';
+    return r.decision || '';
+  }
+  function decisionPill(d) {
     if (!d) return h('span', { class: 'pill rec none', text: '—' });
-    var lower = d === 'Approved' ? 'approve' : d === 'Denied' ? 'deny' : d.toLowerCase();
-    return h('span', { class: 'pill rec ' + (d === 'Approved' ? 'approve' : d === 'Denied' ? 'deny' : 'info'), text: lower });
+    if (d === 'Request more info' || d === 'request more_info') {
+      return h('span', { class: 'pill rec info', text: 'request more_info' });
+    }
+    if (d === 'Approved') return h('span', { class: 'pill rec approve', text: 'approve' });
+    if (d === 'Denied') return h('span', { class: 'pill rec deny', text: 'deny' });
+    return h('span', { class: 'pill rec info', text: String(d).toLowerCase() });
   }
   function strengthTag(s) {
     if (!s) return null;
@@ -47,12 +56,6 @@
     if (!l) return h('span', { class: 'pill lane gray', text: '—' });
     var x = laneLabel(l);
     return h('span', { class: 'pill lane ' + x[1], title: l, text: x[0] });
-  }
-  function changePill(c) {
-    if (!c) return h('span', { class: 'chip', text: '—' });
-    if (/^Unchanged/i.test(c)) return h('span', { class: 'chip', text: 'unchanged' });
-    var cls = /Approved -> Denied/.test(c) ? 'red' : /Denied -> Approved/.test(c) ? 'green' : 'amber';
-    return h('span', { class: 'chip ' + cls, text: c.replace(' -> ', ' → ') });
   }
   function boolPill(v, yes, no) {
     return h('span', { class: 'chip ' + (v ? 'green' : ''), text: v ? yes : no });
@@ -79,9 +82,9 @@
     return h('div', { class: 'who' }, kids);
   }
   function recCell(r) {
-    var kids = [decisionPill(r.decision)];
-    if (r.auto_approve) kids.push(h('span', { class: 'auto', text: 'AUTO' }));
-    if (r.decision && r.strength === 'Borderline') kids.push(h('span', { class: 'bl', text: 'borderline' }));
+    var rec = recKind(r);
+    var kids = [decisionPill(rec)];
+    if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
     return h('div', { class: 'recwrap' }, kids);
   }
   function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
@@ -116,7 +119,7 @@
     } },
     { label: 'Recommendation', render: function (r) {
       var d = r.decision || r.bot_decision;
-      return recCell({ decision: d, strength: r.decision ? r.strength : '', auto_approve: false });
+      return recCell({ decision: d, strength: r.decision ? r.strength : '', auto_approve: false, recommendation: r.decision ? recKind(r) : d });
     } },
     { label: 'Confidence', render: function (r) { return confCell({ confidence: r.decision ? r.confidence : r.bot_confidence }); } },
     { label: 'Reason', render: function (r) {
@@ -129,14 +132,14 @@
     {
       key: 'unreviewed', nav: 'Unreviewed', title: 'Unreviewed',
       navSub: function (c) { return c + ' awaiting review'; },
-      subtitle: 'Applications still at the App Submitted stage, scored with the revised fit-only framework.',
-      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change', 'enrich']
+      subtitle: 'Applications still at the App Submitted stage, scored with the fit-only framework.',
+      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'enrich']
     },
     {
-      key: 'revised', nav: 'Revised Decisions', title: 'Revised Decisions',
+      key: 'revised', nav: 'All Decisions', title: 'All Decisions',
       navSub: function (c) { return 'All ' + c + ' scored applicants'; },
-      subtitle: 'Every deal scored with the revised framework, with the lane assignment and any change from the prior decision.',
-      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change', 'enrich']
+      subtitle: 'All 330 scored applicants.',
+      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'enrich']
     },
     {
       key: 'audit', nav: 'Calibration Audit', title: 'Calibration Audit',
@@ -148,13 +151,13 @@
       key: 'applicants', nav: 'Applicants', title: 'Applicants',
       navSub: function () { return 'Historical Executive Circle'; },
       subtitle: 'Prior applicant decisions (v8 framework).',
-      cols: v8Cols, kind: 'v8', filters: ['decision', 'strength', 'flipped']
+      cols: v8Cols, kind: 'v8', filters: ['decision', 'strength']
     },
     {
       key: 'blc', nav: 'BLC Invitees', title: 'BLC Invitees',
       navSub: function () { return 'BLC invitee evaluations'; },
       subtitle: 'Decisions for BLC invitees (v8 framework).',
-      cols: v8Cols, kind: 'v8', filters: ['decision', 'strength', 'flipped', 'scope']
+      cols: v8Cols, kind: 'v8', filters: ['decision', 'strength', 'scope']
     },
     {
       key: 'methodology', nav: 'Methodology', title: 'Methodology',
@@ -230,24 +233,17 @@
     var fx = d.facets || {};
     c.filters.forEach(function (name) {
       var node = null, v = state.f[name];
-      if (name === 'decision') node = sel('decision', 'All decisions', opts(['Approved', 'Denied']), v);
-      if (name === 'strength') node = sel('strength', 'Firm + borderline', opts(['Firm', 'Borderline']), v);
+      if (name === 'decision') node = sel('decision', 'All decisions', opts(['Approved', 'Denied', 'Request more info']), v);
+      if (name === 'strength') node = sel('strength', 'All strengths', opts(['Firm', 'Borderline']), v);
       if (name === 'lane') node = sel('lane', 'All lanes', opts(fx.lanes), v);
-      if (name === 'change') {
-        var co = [{ value: '__any', text: 'Any change' }, { value: '__flipped', text: 'Flipped decisions only' }]
-          .concat((fx.changes || []).map(function (x) { return { value: x, text: x.replace(' -> ', ' → ') }; }));
-        node = sel('change', 'All decision changes', co, v);
-      }
       if (name === 'outcome_group') node = sel('outcome_group', 'All outcome groups', opts(fx.outcome_groups), v);
       if (name === 'v2') node = sel('v2', 'V2 gate: any', [{ value: 'pass', text: 'V2 gates pass' }, { value: 'fail', text: 'V2 gates fail' }], v);
       if (name === 'v21') node = sel('v21', 'V2.1 gate: any', [{ value: 'pass', text: 'V2.1 gates pass' }, { value: 'fail', text: 'V2.1 gates fail' }], v);
       if (name === 'bot') node = sel('bot', 'Bot decision: any', opts(fx.bot), v);
-      if (name === 'flipped') node = sel('flipped', 'Flipped vs v7: any', [{ value: 'yes', text: 'Flipped from v7' }, { value: 'no', text: 'Not flipped' }], v);
       if (name === 'scope') node = sel('scope', 'All scope groups', opts(fx.scopes), v);
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
-        { value: 'flagged', text: 'Identity Flagged' }, { value: 'title_enriched', text: 'Title Enriched' },
-        { value: 'enrich_changed', text: 'Decision changed by enrichment' }
+        { value: 'flagged', text: 'Identity Flagged' }, { value: 'title_enriched', text: 'Title Enriched' }
       ], v);
       if (node) tb.appendChild(node);
     });
@@ -301,7 +297,6 @@
       box.appendChild(h('span', null, [h('b', { text: String(e.web_enriched) }), ' web-enriched']));
       box.appendChild(h('span', null, [h('b', { text: String(e.title_enriched) }), ' title enriched']));
       box.appendChild(h('span', null, [h('b', { text: String(e.identity_flagged) }), ' identity flagged']));
-      box.appendChild(h('span', { class: 'hl' }, [h('b', { text: String(e.enrichment_changed) }), ' decisions updated by enrichment']));
       return;
     }
     if (!cfg().calib) { box.classList.add('hidden'); return; }
@@ -342,11 +337,12 @@
     return g;
   }
   function sec(title, node) { return h('div', { class: 'sec' }, [h('h4', { text: title }), node]); }
-  function decisionBox(title, decision, strength, conf) {
+  function decisionBox(title, r) {
+    var rec = recKind(r);
     return h('div', { class: 'box' }, [
       h('div', { class: 't', text: title }),
-      h('div', null, [decisionPill(decision), strengthTag(strength)]),
-      h('div', { class: 'cf' }, [conf === null || conf === undefined ? '—' : conf + '%', h('small', { text: ' confidence' })])
+      h('div', null, [decisionPill(rec), r.auto_approve && rec === 'Approved' ? h('span', { class: 'auto', text: 'AUTO' }) : null].filter(Boolean)),
+      h('div', { class: 'cf' }, [r.confidence === null || r.confidence === undefined ? '—' : r.confidence + '%', h('small', { text: ' confidence' })])
     ]);
   }
   function gatesNode(gates, note) {
@@ -393,25 +389,18 @@
     if (r.enrichment_notes) kids.push(h('div', { class: 'reason-box', style: 'margin-top:12px', text: r.enrichment_notes }));
     return sec('Enrichment & Referral', h('div', null, kids));
   }
-  function preEnrichSec(r) {
-    if (!r.enrichment_changed || !r.pre_decision) return null;
-    return sec('Before vs after enrichment', h('div', { class: 'compare' }, [
-      decisionBox('Before enrichment', r.pre_decision, r.pre_strength, r.pre_confidence),
-      decisionBox('After enrichment', r.decision, r.strength, r.confidence)
-    ]));
-  }
-
   function drawerRevised(r) {
     var kids = [];
-    kids.push(sec('Decision: old vs revised', h('div', { class: 'compare' }, [
-      decisionBox('Old decision', r.old_decision, r.old_strength, r.old_confidence),
-      decisionBox('Revised decision', r.decision, r.strength, r.confidence)
+    kids.push(sec('Decision', h('div', { class: 'compare' }, [
+      decisionBox('Recommendation', r),
+      h('div', { class: 'box' }, [
+        h('div', { class: 't', text: 'Lane' }),
+        h('div', null, [lanePill(r.lane)]),
+        h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
+          boolPill(r.auto_approve, 'Auto-Approve Ready', 'Not auto-approve ready')
+        ])
+      ])
     ])));
-    kids.push(sec('Lane & change', kv([
-      ['Lane', lanePill(r.lane)], ['Decision change', changePill(r.change)],
-      ['Auto-approve ready', boolPill(r.auto_approve, 'Yes', 'No')]
-    ])));
-    var pe = preEnrichSec(r); if (pe) kids.push(pe);
     kids.push(enrichSec(r));
     kids.push(contactSec(r));
     kids.push(sec('Deal', kv([
@@ -427,13 +416,15 @@
   function drawerAudit(r) {
     var kids = [];
     if (r.decision) {
-      kids.push(sec('Decision: old vs revised', h('div', { class: 'compare' }, [
-        decisionBox('Old decision', r.old_decision, r.old_strength, r.old_confidence),
-        decisionBox('Revised decision', r.decision, r.strength, r.confidence)
+      kids.push(sec('Decision', h('div', { class: 'compare' }, [
+        decisionBox('Recommendation', r),
+        h('div', { class: 'box' }, [
+          h('div', { class: 't', text: 'Lane' }),
+          h('div', null, [lanePill(r.lane)])
+        ])
       ])));
-      kids.push(sec('Lane & change', kv([['Lane', lanePill(r.lane)], ['Decision change', changePill(r.change)]])));
     } else {
-      kids.push(sec('Revised decision', h('div', { class: 'muted', text: 'This deal was not scored in the revised decisions file.' })));
+      kids.push(sec('Decision', h('div', { class: 'muted', text: 'This deal was not scored in the decisions file.' })));
     }
     kids.push(sec('Calibration', kv([
       ['Outcome group', r.outcome_group], ['Board stage', r.stage],
@@ -457,14 +448,13 @@
   function drawerV8(r) {
     var kids = [];
     kids.push(sec('Decision', h('div', { class: 'compare' }, [
-      decisionBox('Final decision (v8)', r.decision, r.strength, r.confidence),
+      decisionBox('Recommendation', r),
       h('div', { class: 'box' }, [
         h('div', { class: 't', text: 'Framework' }),
         h('div', null, [h('span', { class: 'pill gray', text: dash(r.framework_outcome) })]),
         h('div', { class: 'cf' }, [r.weighted_score === null ? '—' : r.weighted_score.toFixed(2), h('small', { text: ' weighted score' })])
       ])
     ])));
-    kids.push(sec('Change from v7', kv([['Flipped', boolPill(r.flipped, 'Yes', 'No')], ['Detail', r.change_from_v7]])));
     kids.push(contactSec(r));
     kids.push(sec('Profile', kv([
       ['Credential', r.credential], ['In-scope group', r.in_scope_group], ['Watch category', r.watch_category],
@@ -530,11 +520,16 @@
       'Sufficient information on the record', 'Not stay-away, do-not-solicit or a duplicate'],
     lanes: [
       ['AUTO-APPROVE', 'emerald', 'Auto-Approve Ready (Shadow Mode)', 'Passes all 10 gate checks. Shown as a recommendation only; PAC still confirms, and the team background check stays in place.'],
-      ['HUMAN REVIEW', 'peri', 'Human Review', 'Lean-approve or borderline calls that need a reviewer or a discovery call.'],
+      ['HUMAN REVIEW', 'peri', 'Human Review', 'Firm Approve or Firm Deny calls that still need a reviewer because a gate is open (for example a personal email).'],
       ['WATCH CATEGORY', 'peri', 'Watch Category', 'Wealth, insurance, agency, lending, real estate and athlete-services roles; filter-line call required.'],
       ['ATHLETE ROUTING', 'peri', 'Athlete Routing', 'Current / former pros, Olympians and national-team athletes go to Athlete / Signature review first.'],
       ['RELATIONSHIP', 'orange', 'Relationship-Sourced', 'Warm intros, referrals and outbound / advanced-stage relationship records; never auto-denied.'],
       ['SUGGESTED DENY', 'neutral', 'Suggested Deny', 'Below the fit bar on the record; a human makes the final call.']
+    ],
+    recs: [
+      ['approve', 'approve', 'Firm Approve at 80–95% confidence when a C-suite, President, Founder & CEO, Partner/MD/GP, SVP/EVP, Executive Director, or VP/Director role is clear on the board or verified on LinkedIn, with no watch-category, identity, or scale flag. AUTO appears only when all 10 Auto-Approve Ready gates pass (shadow mode).'],
+      ['deny', 'deny', 'Firm Deny at 80–95% confidence for Stay Away / Do NOT Solicit, students, athlete-facing practitioners without senior scale, junior or non-executive roles with no referral, and one-word or self-serving answers with no executive profile.'],
+      ['request more_info', 'info', 'Reserved for genuinely on-the-fence cases: watch categories with real seniority, solo or small founders with unconfirmed scale, athlete-routing, identity checks, and thin relationship-sourced records already in outbound or advanced stages.']
     ],
     accuracy: [
       ['Old rules', '75.8%', '160 / 211 human decisions matched', ''],
@@ -572,6 +567,15 @@
     m.appendChild(mCard('Operational lanes', [h('div', { class: 'mlanes' }, METHOD.lanes.map(function (l) {
       return h('div', { class: 'mlane' }, [h('span', { class: 'pill lane ' + l[1], text: l[0] }), h('div', null, [h('b', { text: l[2] }), h('p', { text: l[3] })])]);
     }))]));
+    m.appendChild(mCard('Recommendations are binary', [
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'The table shows one crisp recommendation: approve, deny, or request more_info. request more_info is reserved for genuinely ambiguous cases — not for clear approvals or clear denials.' }),
+      h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {
+        return h('div', { class: 'mlane' }, [
+          h('span', { class: 'pill rec ' + l[1], text: l[0] }),
+          h('div', null, [h('p', { style: 'margin:0', text: l[2] })])
+        ]);
+      }))
+    ], 'wide'));
     m.appendChild(mCard('Accuracy vs. human PAC decisions', [
       h('div', { class: 'macc' }, METHOD.accuracy.map(function (a) {
         return h('div', { class: 'maccs ' + a[3] }, [h('div', { class: 'mk', text: a[0] }), h('div', { class: 'mv', text: a[1] }), h('div', { class: 'ms', text: a[2] })]);

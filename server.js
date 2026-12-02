@@ -181,6 +181,7 @@ function loadAll() {
     row.enrichment_changed = /\(enrichment\)/i.test(row.change);
     row.flipped = /^Flipped/i.test(row.change);
     row.changed = row.change !== '' && !/^Unchanged/i.test(row.change);
+    row.recommendation = row.strength === 'Borderline' ? 'Request more info' : row.decision;
     return row;
   });
 
@@ -226,6 +227,7 @@ function loadAll() {
       reason: rv ? s(rv.revised_reason) : '',
       gates: rv ? gateBreakdown(rv.gate_criteria_failed) : [],
       ...(rv ? enrichmentFields(rv) : enrichmentFields({ endorsed_by: '' })),
+      recommendation: rv && s(rv.revised_strength) === 'Borderline' ? 'Request more info' : (rv ? s(rv.revised_decision) : ''),
     };
   });
 
@@ -255,6 +257,7 @@ function loadAll() {
       discovery_needs: s(r.discovery_call_needs),
       change_from_v7: s(r.change_from_v7),
       flipped: s(r.decision_flipped_from_v7).toLowerCase() === 'yes',
+      recommendation: (s(r.borderline).toLowerCase() === 'yes' ? 'Request more info' : s(r.final_decision)),
       // NOTE: the red_flags column is intentionally not loaded (fit-only dashboard)
     }));
 
@@ -275,14 +278,12 @@ const DATA = loadAll();
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'],
-  ['decision', 'Revised Decision'], ['strength', 'Revised Strength'], ['confidence', 'Revised Confidence %'],
-  ['old_decision', 'Old Decision'], ['old_strength', 'Old Strength'], ['old_confidence', 'Old Confidence %'],
-  ['change', 'Decision Change'], ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
+  ['decision', 'Decision'], ['recommendation', 'Recommendation'], ['strength', 'Strength'], ['confidence', 'Confidence %'],
+  ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
   ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Identity Flag'],
-  ['enrichment_notes', 'Enrichment Notes'], ['pre_decision', 'Pre-Enrichment Decision'],
-  ['pre_confidence', 'Pre-Enrichment Confidence %'],
+  ['enrichment_notes', 'Enrichment Notes'],
 ];
 const AUDIT_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
@@ -307,7 +308,7 @@ const V8_COLS = [
 
 const VIEWS = {
   unreviewed: { title: 'Unreviewed', rows: DATA.unreviewed, cols: REVISED_COLS, kind: 'revised', file: 'unreviewed' },
-  revised: { title: 'Revised Decisions', rows: DATA.revised, cols: REVISED_COLS, kind: 'revised', file: 'revised-decisions' },
+  revised: { title: 'All Decisions', rows: DATA.revised, cols: REVISED_COLS, kind: 'revised', file: 'all-decisions' },
   audit: { title: 'Calibration Audit', rows: DATA.audit, cols: AUDIT_COLS, kind: 'audit', file: 'calibration-audit' },
   applicants: { title: 'Historical Applicants', rows: DATA.applicants, cols: V8_COLS, kind: 'v8', file: 'historical-applicants' },
   blc: { title: 'BLC Invitees', rows: DATA.blc, cols: V8_COLS, kind: 'v8', file: 'blc-invitees' },
@@ -338,7 +339,10 @@ function applyFilters(viewKey, query) {
   const f = (k) => s(query[k]);
   return view.rows.filter((r) => {
     if (q && !r._q.includes(q)) return false;
-    if (f('decision') && r.decision !== f('decision')) return false;
+    if (f('decision')) {
+      const rec = r.recommendation || r.decision;
+      if (rec !== f('decision')) return false;
+    }
     const en = f('enrich');
     if (en && view.kind !== 'v8') {
       if (en === 'has_ref' && !r.referrer) return false;
@@ -427,9 +431,11 @@ function enrichSummary(rows) {
 function summarize(viewKey) {
   const view = VIEWS[viewKey];
   const rows = view.rows;
-  const approved = rows.filter((r) => r.decision === 'Approved').length;
-  const denied = rows.filter((r) => r.decision === 'Denied').length;
-  const base = { total: rows.length, approved, denied };
+  const recOf = (r) => r.recommendation || (r.strength === 'Borderline' ? 'Request more info' : r.decision);
+  const approved = rows.filter((r) => recOf(r) === 'Approved').length;
+  const denied = rows.filter((r) => recOf(r) === 'Denied').length;
+  const more_info = rows.filter((r) => recOf(r) === 'Request more info').length;
+  const base = { total: rows.length, approved, denied, more_info };
   if (view.kind === 'revised') {
     base.auto_approve = rows.filter((r) => r.auto_approve).length;
     base.flipped = rows.filter((r) => r.flipped).length;

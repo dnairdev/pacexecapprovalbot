@@ -7,8 +7,8 @@ Private, read-only, password-protected dashboard for PAC Executive Circle applic
 
 | View | Source CSV | Rows |
 | --- | --- | --- |
-| Unreviewed (default) | `exec_circle_revised_decisions_2026-12-01.csv`, rows at `App Submitted` | 47 |
-| Revised Decisions | `exec_circle_revised_decisions_2026-12-01.csv` | 322 |
+| Unreviewed (default) | `exec_circle_revised_decisions_latest.csv`, rows at `App Submitted` | 55 |
+| All Decisions | `exec_circle_revised_decisions_latest.csv` | 330 |
 | Calibration Audit | `exec_circle_all_approvals_2026-12-01.csv` | 443 |
 | Historical Applicants | `exec_circle_decisions_v8.csv` | 36 |
 | BLC Invitees | `blc_invitee_decisions_v8.csv` | 375 |
@@ -44,7 +44,7 @@ DASHBOARD_PASSWORD='choose-a-password' npm start   # http://localhost:3000
 
 Replace the CSV files in `data/` (keep file names and headers), commit, and push. Render redeploys automatically.
 
-The Unreviewed and Revised Decisions views read `data/exec_circle_revised_decisions_latest.csv`
+The Unreviewed and All Decisions views read `data/exec_circle_revised_decisions_latest.csv`
 (Dec 1 rescore + Dec 2 applications + referral / LinkedIn enrichment). Enrichment columns:
 
 | Column | Meaning |
@@ -55,8 +55,7 @@ The Unreviewed and Revised Decisions views read `data/exec_circle_revised_decisi
 | `linkedin_title` | Current role from public LinkedIn / web search (fit-only: role and scale) |
 | `enrichment_status` | `Verified Match`, `Title Updated`, `Identity Mismatch`, `Not Found`, or `Board Only` |
 | `identity_flag` | e.g. `Multiple conflicting contacts`, `Email domain disagrees with LinkedIn URL` |
-| `enrichment_notes` | One-line summary of what the referral fields and web search found, including any decision flip |
-| `pre_enrichment_*` | Decision, strength, confidence and lane before enrichment |
+| `enrichment_notes` | One-line summary of what the referral fields and web search found |
 
 The **Methodology** tab documents the fit-only scoring rules, the 10-point Auto-Approve Ready gate, the operational
 lanes, and accuracy against human PAC decisions.
