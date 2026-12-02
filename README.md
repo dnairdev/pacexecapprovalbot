@@ -67,9 +67,11 @@ Enrichment columns:
 | `identity_flag` | Lightweight contact note (e.g. two contacts on a deal, or an email domain that differs from a LinkedIn employer). Informational only — PCFI verifies identity downstream, so this never blocks a fit pre-approval. |
 | `enrichment_notes` | One-line summary of what the referral fields and web search found |
 | `lane` | Doc-defined routing category only: `WATCH CATEGORY` or `ATHLETE ROUTING` (blank otherwise) |
-| `lane_reason` | Specific watch-category or athlete-routing reason shown under the lane pill |
+| `lane_reason` | Specific watch-category or athlete-routing reason shown in the row tooltip and detail drawer |
 | `lane_original` | Prior operational lane, kept for audit |
 | `pac_decision` | PAC Decision derived from current board stage: Approved, Denied, Pending, In pipeline, or Closed |
+
+PAC overrides: when a `request more_info` hold is later Approved by the PAC team on the deal board, the table shows `approve` with a `PAC OVERRIDE` tag and the drawer preserves the original hold rationale. Stages in the CSV are refreshed from the deal board (read-only).
 
 The **Methodology** tab documents the fit-only scoring rules, the 10-point Auto-Approve Ready gate, the operational
 lanes, and accuracy against human PAC decisions.

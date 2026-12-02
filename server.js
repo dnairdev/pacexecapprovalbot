@@ -263,8 +263,18 @@ function loadAll() {
     row.lane = displayLane(row);
     row.lane_reason = laneReason(row);
     row.pac_decision = s(r.pac_decision) || pacDecision(row.stage);
-    row.pac_match = pacMatch(row.recommendation, row.pac_decision);
+    // Keep the bot's original hold rationale; build it before any PAC override changes the recommendation.
     row.identify = identifyDecision(row);
+    row.bot_recommendation = row.recommendation;
+    row.pac_override = row.recommendation === 'Request more info' && row.pac_decision === 'Approved';
+    if (row.pac_override) {
+      // The PAC team approved a held applicant on the deal board: show approve + PAC OVERRIDE.
+      row.recommendation = 'Approved';
+      row.auto_approve = false;
+      row.override_note = 'Approved by the PAC team on the deal board — overrides the initial request more_info hold.';
+      if (row.identify) row.identify = { ...row.identify, heading: 'Original hold — what the bot wanted to verify' };
+    }
+    row.pac_match = pacMatch(row.recommendation, row.pac_decision);
     return row;
   });
 
@@ -327,6 +337,9 @@ function loadAll() {
         pre_lane: rv.pre_lane,
       } : enrichmentFields({})),
       recommendation: rv ? rv.recommendation : '',
+      pac_override: rv ? !!rv.pac_override : false,
+      override_note: rv ? rv.override_note || '' : '',
+      bot_recommendation: rv ? rv.bot_recommendation : '',
       identify: rv ? rv.identify : null,
     };
   });
@@ -381,7 +394,7 @@ const DATA = loadAll();
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
-  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['strength', 'Strength'], ['confidence', 'Confidence %'],
+  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['strength', 'Strength'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
@@ -547,6 +560,7 @@ function summarize(viewKey) {
       matched: matched.length,
       decided: decided.length,
       pct: pct(matched.length, decided.length),
+      overrides: rows.filter((r) => r.pac_override).length,
       pac_approved: decided.filter((r) => r.pac_decision === 'Approved').length,
       pac_denied: decided.filter((r) => r.pac_decision === 'Denied').length,
     };

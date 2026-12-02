@@ -93,6 +93,7 @@
     var rec = recKind(r);
     var kids = [decisionPill(rec)];
     if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
+    else if (r.pac_override && rec === 'Approved') kids.push(h('span', { class: 'auto override', title: 'Approved by the PAC team on the deal board — overrides the initial request more_info hold', text: 'PAC OVERRIDE' }));
     return h('div', { class: 'recwrap' }, kids);
   }
   function pacValue(r) {
@@ -126,7 +127,7 @@
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
     { label: 'Applicant', td: 'col-who', render: applicantCell },
     { label: 'Lane', td: 'col-lane', w: '150px', render: laneCell },
-    { label: 'Recommendation', td: 'col-rec', w: '165px', render: recCell },
+    { label: 'Recommendation', td: 'col-rec', w: '184px', render: recCell },
     { label: 'Confidence', td: 'col-conf', w: '105px', render: confCell },
     { label: 'PAC Decision', td: 'col-pac', w: '120px', render: pacCell }
   ];
@@ -141,7 +142,7 @@
       if (!f) return lanePill('', '');
       return h('span', { class: 'pill lane peri', title: f, text: f });
     } },
-    { label: 'Recommendation', td: 'col-rec', w: '165px', render: recCell },
+    { label: 'Recommendation', td: 'col-rec', w: '184px', render: recCell },
     { label: 'Confidence', td: 'col-conf', w: '105px', render: confCell },
     { label: 'PAC Decision', td: 'col-pac', w: '120px', render: pacCell }
   ];
@@ -149,7 +150,7 @@
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
     { label: 'Applicant', td: 'col-who', render: applicantCell },
     { label: 'Lane', td: 'col-lane', w: '150px', render: function (r) { return lanePill(r.lane, r.lane_reason); } },
-    { label: 'Recommendation', td: 'col-rec', w: '165px', render: function (r) {
+    { label: 'Recommendation', td: 'col-rec', w: '184px', render: function (r) {
       var d = r.decision || r.bot_decision;
       return recCell({ decision: d, strength: r.decision ? r.strength : '', auto_approve: false, recommendation: r.decision ? recKind(r) : d });
     } },
@@ -325,6 +326,7 @@
         var ag = d.summary.agreement;
         var pct = ag.pct == null ? '—' : ag.pct + '%';
         box.appendChild(h('span', { class: 'lead', text: 'Bot vs PAC agreement: ' + ag.matched + '/' + ag.decided + ' (' + pct + ') on decided deals' }));
+        box.appendChild(h('span', null, [h('b', { text: String(ag.overrides || 0) }), ' PAC overrides (held, then approved by the PAC team)']));
       }
       if (d.summary.enrichment) {
         var e = d.summary.enrichment;
@@ -383,7 +385,9 @@
     var rec = recKind(r);
     return h('div', { class: 'box' }, [
       h('div', { class: 't', text: title }),
-      h('div', null, [decisionPill(rec), r.auto_approve && rec === 'Approved' ? h('span', { class: 'auto', text: 'AUTO' }) : null].filter(Boolean)),
+      h('div', null, [decisionPill(rec),
+        r.auto_approve && rec === 'Approved' ? h('span', { class: 'auto', text: 'AUTO' }) : null,
+        r.pac_override && rec === 'Approved' ? h('span', { class: 'auto override', text: 'PAC OVERRIDE' }) : null].filter(Boolean)),
       h('div', { class: 'cf' }, [r.confidence === null || r.confidence === undefined ? '—' : r.confidence + '%', h('small', { text: ' confidence' })])
     ]);
   }
@@ -431,6 +435,16 @@
     if (r.enrichment_notes) kids.push(h('div', { class: 'reason-box', style: 'margin-top:12px', text: r.enrichment_notes }));
     return sec('Enrichment & Referral', h('div', null, kids));
   }
+  function overrideSec(r) {
+    if (!r.pac_override) return null;
+    var stage = r.stage ? ' Current board stage: ' + r.stage + '.' : '';
+    return sec('PAC Team Override', h('div', { class: 'override-note' }, [
+      h('b', { text: 'Approved by the PAC team on the deal board — overrides the initial ' }),
+      h('code', { text: 'request more_info' }),
+      h('b', { text: ' hold.' }),
+      h('span', { text: stage + ' The bot’s original hold rationale is preserved below.' })
+    ]));
+  }
   function identifySec(r) {
     var id = r.identify;
     if (!id || !id.points || !id.points.length) return null;
@@ -468,6 +482,8 @@
       ].filter(Boolean)));
     }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
+    var ovSec = overrideSec(r);
+    if (ovSec) kids.push(ovSec);
     var idSec = identifySec(r);
     if (idSec) kids.push(idSec);
     kids.push(enrichSec(r));
@@ -495,6 +511,8 @@
     } else {
       kids.push(sec('Decision', h('div', { class: 'muted', text: 'This deal was not scored in the decisions file.' })));
     }
+    var ovSecA = overrideSec(r);
+    if (ovSecA) kids.push(ovSecA);
     var idSecA = identifySec(r);
     if (idSecA) kids.push(idSecA);
     kids.push(sec('Calibration', kv([
@@ -628,7 +646,7 @@
       h('div', { class: 'mq' }, METHOD.questions.map(function (q, i) {
         return h('div', { class: 'mqi' }, [h('span', { class: 'mnum', text: String(i + 1) }), h('div', null, [h('b', { text: q[0] }), h('p', { text: q[1] })])]);
       })),
-      h('p', { class: 'mnote', text: 'PACExecApproval is a fit pre-approval step. It scores whether someone can create real opportunities and will give first. Already-advanced outbound / relationship records are excluded from evaluation because they have already moved forward on the Deal Board. The Lane column shows only the routing categories defined in PAC’s Executive Circle Qualification Framework — Watch Categories and Athletes and Former Athletes — with the specific reason under the pill. Other rows have no lane pill. Pre-approved applicants then go through PAC’s downstream PCFI identity check and the team background check. Contact or LinkedIn discrepancies are noted for that later step; they do not block a fit pre-approval. No background or conduct checks are part of scoring here.' })
+      h('p', { class: 'mnote', text: 'PACExecApproval is a fit pre-approval step. It scores whether someone can create real opportunities and will give first. Already-advanced outbound / relationship records are excluded from evaluation because they have already moved forward on the Deal Board. The Lane column shows only the routing categories defined in PAC’s Executive Circle Qualification Framework — Watch Categories and Athletes and Former Athletes — with the specific reason in the row tooltip and the detail drawer. Other rows have no lane pill. Pre-approved applicants then go through PAC’s downstream PCFI identity check and the team background check. Contact or LinkedIn discrepancies are noted for that later step; they do not block a fit pre-approval. No background or conduct checks are part of scoring here.' })
     ]));
     m.appendChild(mCard('5 weighted dimensions', [h('div', { class: 'mdims' }, METHOD.dims.map(function (d) {
       return h('div', { class: 'mdim' }, [
@@ -649,7 +667,7 @@
       return h('div', { class: 'mlane' }, [h('span', { class: 'pill lane ' + l[1], text: l[0] }), h('div', null, [h('b', { text: l[2] }), h('p', { text: l[3] })])]);
     }))]));
     m.appendChild(mCard('Recommendations are binary', [
-      h('p', { class: 'mnote', style: 'margin-top:0', text: 'The table shows one crisp recommendation: approve, deny, or request more_info. request more_info is reserved for genuinely ambiguous cases — not for clear approvals or clear denials.' }),
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'The table shows one crisp recommendation: approve, deny, or request more_info. request more_info is reserved for genuinely ambiguous cases — not for clear approvals or clear denials. When the PAC team approves a held applicant on the deal board, the dashboard shows the PAC override as approve (PAC OVERRIDE) and keeps the original hold rationale in the drawer.' }),
       h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {
         return h('div', { class: 'mlane' }, [
           h('span', { class: 'pill rec ' + l[1], text: l[0] }),
