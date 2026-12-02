@@ -248,6 +248,34 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .gate.fail .gi { background: #fecdd3; color: #9f1239; }
 .gate .gn { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .reason-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 13px 15px; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--text-nav); }
+.identify {
+  background: #111113;
+  border: 1px solid #222226;
+  border-radius: 10px;
+  padding: 14px 16px 12px;
+}
+.identify .why {
+  margin: 0 0 12px;
+  color: #a1a1aa;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.identify .why b {
+  color: #d4d4d8;
+  font-weight: 600;
+}
+.identify ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+}
+.identify li {
+  color: #e4e4e7;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+.identify li:last-child { margin-bottom: 0; }
+
 .ratings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .rate { background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 8px 11px; }
 .rate .rk { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

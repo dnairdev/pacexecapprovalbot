@@ -431,6 +431,19 @@
     if (r.enrichment_notes) kids.push(h('div', { class: 'reason-box', style: 'margin-top:12px', text: r.enrichment_notes }));
     return sec('Enrichment & Referral', h('div', null, kids));
   }
+  function identifySec(r) {
+    var id = r.identify;
+    if (!id || !id.points || !id.points.length) return null;
+    var kids = [];
+    if (id.why_held) {
+      kids.push(h('p', { class: 'why' }, [
+        h('b', { text: "Why it's held · " }),
+        id.why_held
+      ]));
+    }
+    kids.push(h('ul', null, id.points.map(function (pt) { return h('li', { text: pt }); })));
+    return sec(id.heading, h('div', { class: 'identify' }, kids));
+  }
   function drawerRevised(r) {
     var kids = [];
     var decisionKids = [decisionBox(state.view === 'revised' ? 'Bot Decision' : 'Recommendation', r)];
@@ -455,6 +468,8 @@
       ].filter(Boolean)));
     }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
+    var idSec = identifySec(r);
+    if (idSec) kids.push(idSec);
     kids.push(enrichSec(r));
     kids.push(contactSec(r));
     kids.push(sec('Deal', kv([
@@ -464,7 +479,6 @@
     ])));
     kids.push(sec('Gate pass / fail', gatesNode(r.gates)));
     if (r.answer_excerpt) kids.push(sec('Application answer', h('div', { class: 'reason-box', text: r.answer_excerpt })));
-    kids.push(sec('Full reasoning', h('div', { class: 'reason-box', text: dash(r.reason) })));
     return kids;
   }
   function drawerAudit(r) {
@@ -481,6 +495,8 @@
     } else {
       kids.push(sec('Decision', h('div', { class: 'muted', text: 'This deal was not scored in the decisions file.' })));
     }
+    var idSecA = identifySec(r);
+    if (idSecA) kids.push(idSecA);
     kids.push(sec('Calibration', kv([
       ['Outcome group', r.outcome_group], ['Board stage', r.stage],
       ['Bot decision', r.bot_decision ? h('span', null, [decisionPill(r.bot_decision), strengthTag(null)]) : 'Not bot-scored'],
@@ -497,7 +513,6 @@
     kids.push(sec('V2 gates 2–10 (pass / fail)', gatesNode(r.v2_gates)));
     kids.push(sec('V2.1 gates 2–10 (pass / fail)', gatesNode(r.v21_gates)));
     if (r.answer_excerpt) kids.push(sec('Application answer', h('div', { class: 'reason-box', text: r.answer_excerpt })));
-    if (r.reason) kids.push(sec('Full reasoning', h('div', { class: 'reason-box', text: r.reason })));
     return kids;
   }
   function drawerV8(r) {
@@ -510,6 +525,8 @@
         h('div', { class: 'cf' }, [r.weighted_score === null ? '—' : r.weighted_score.toFixed(2), h('small', { text: ' weighted score' })])
       ])
     ])));
+    var idSecV = identifySec(r);
+    if (idSecV) kids.push(idSecV);
     kids.push(contactSec(r));
     kids.push(sec('Profile', kv([
       ['Credential', r.credential], ['In-scope group', r.in_scope_group], ['Watch category', r.watch_category],
@@ -521,8 +538,6 @@
       return h('div', { class: 'rate' }, [h('div', { class: 'rk', text: x[0] }), h('div', { class: 'rv', text: dash(x[1]) })]);
     }))));
     kids.push(sec('Gate pass / fail', h('div', { class: 'muted', text: 'Gate breakdown is not part of the v8 framework; see weighted score and ratings above.' })));
-    kids.push(sec('Full reasoning', h('div', { class: 'reason-box', text: dash(r.reason) })));
-    if (r.discovery_needs) kids.push(sec('Discovery call needs', h('div', { class: 'reason-box', text: r.discovery_needs })));
     return kids;
   }
 

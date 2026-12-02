@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { parse } = require('csv-parse/sync');
+const { identifyDecision } = require('./identify');
 
 // ---------------------------------------------------------------------------
 // Configuration (fail closed)
@@ -263,6 +264,7 @@ function loadAll() {
     row.lane_reason = laneReason(row);
     row.pac_decision = s(r.pac_decision) || pacDecision(row.stage);
     row.pac_match = pacMatch(row.recommendation, row.pac_decision);
+    row.identify = identifyDecision(row);
     return row;
   });
 
@@ -297,19 +299,35 @@ function loadAll() {
       v2_gates: gatesFromText(r.v2_gates_failed),
       v21_gates: gatesFromText(r.recommended_gates_failed),
       answer_excerpt: s(r.application_answer_excerpt),
-      // revised decision (when available)
-      decision: rv ? s(rv.revised_decision) : '',
-      strength: rv ? s(rv.revised_strength) : '',
-      confidence: rv ? num(rv.revised_confidence_pct) : null,
+      // revised decision (when available) — rv is already a mapped row
+      decision: rv ? s(rv.decision) : '',
+      strength: rv ? s(rv.strength) : '',
+      confidence: rv ? rv.confidence : null,
+      auto_approve: rv ? !!rv.auto_approve : false,
       lane: rv ? s(rv.lane) : '',
-      change: rv ? s(rv.decision_change) : '',
+      lane_reason: rv ? s(rv.lane_reason) : '',
+      change: rv ? s(rv.change) : '',
       old_decision: rv ? s(rv.old_decision) : '',
       old_strength: rv ? s(rv.old_strength) : '',
-      old_confidence: rv ? num(rv.old_confidence_pct) : null,
-      reason: rv ? s(rv.revised_reason) : '',
-      gates: rv ? gateBreakdown(rv.gate_criteria_failed) : [],
-      ...(rv ? enrichmentFields(rv) : enrichmentFields({ endorsed_by: '' })),
-      recommendation: rv && s(rv.revised_strength) === 'Borderline' ? 'Request more info' : (rv ? s(rv.revised_decision) : ''),
+      old_confidence: rv ? rv.old_confidence : null,
+      reason: rv ? s(rv.reason) : '',
+      gates: rv ? (rv.gates || []) : [],
+      ...(rv ? {
+        referrer: rv.referrer,
+        referral_source: rv.referral_source,
+        linkedin_url: rv.linkedin_url,
+        linkedin_title: rv.linkedin_title,
+        enrichment_status: rv.enrichment_status,
+        identity_flag: rv.identity_flag,
+        enrichment_notes: rv.enrichment_notes,
+        title_enriched: rv.title_enriched,
+        pre_decision: rv.pre_decision,
+        pre_strength: rv.pre_strength,
+        pre_confidence: rv.pre_confidence,
+        pre_lane: rv.pre_lane,
+      } : enrichmentFields({})),
+      recommendation: rv ? rv.recommendation : '',
+      identify: rv ? rv.identify : null,
     };
   });
 
@@ -341,7 +359,10 @@ function loadAll() {
       flipped: s(r.decision_flipped_from_v7).toLowerCase() === 'yes',
       recommendation: (s(r.borderline).toLowerCase() === 'yes' ? 'Request more info' : s(r.final_decision)),
       // NOTE: the red_flags column is intentionally not loaded (fit-only dashboard)
-    }));
+    })).map((row) => {
+      row.identify = identifyDecision(row);
+      return row;
+    });
 
   return {
     unreviewed,
