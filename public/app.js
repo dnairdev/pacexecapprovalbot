@@ -52,7 +52,7 @@
     return [l, LANE_COLORS[l] || 'gray'];
   }
   function lanePill(l, reason) {
-    if (!l) return h('span', { class: 'pill lane gray', text: '—' });
+    if (!l) return h('span', { class: 'lane-empty', text: '—' });
     var x = laneLabel(l);
     return h('span', { class: 'pill lane ' + x[1], title: reason || l, text: x[0] });
   }
@@ -62,22 +62,32 @@
   function stagePill(s) { return h('span', { class: 'chip', text: dash(s) }); }
 
   // ---------- table cells ----------
-  function stageCell(r) { return h('div', { class: 'stage', text: dash(r.stage) }); }
+  function formatWhen(iso) {
+    if (!iso) return '—';
+    var raw = String(iso).trim();
+    var d = new Date(/T/.test(raw) ? raw : raw.length === 10 ? raw + 'T12:00:00' : raw);
+    if (isNaN(d.getTime())) return raw;
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var now = new Date();
+    var startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var startThen = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var days = Math.round((startToday - startThen) / 86400000);
+    if (days === 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    return months[d.getMonth()] + ' ' + d.getDate();
+  }
+  function whenCell(r) {
+    var iso = r.scored_on || r.created_at || r.when || '';
+    return h('div', { class: 'when', title: iso || '', text: formatWhen(iso) });
+  }
   function applicantCell(r) {
     var sub = r.title || r.organization || '';
     if (r.title && r.organization) sub = r.title + ' · ' + r.organization;
-    var kids = [
-      h('div', { class: 'nm', text: r.name || '—' }),
+    return h('div', { class: 'who' }, [
+      h('div', { class: 'nm', title: r.name || '', text: r.name || '—' }),
       h('div', { class: 'em', title: r.email || '', text: r.email || '—' }),
       h('div', { class: 'org', title: sub, text: sub || '—' })
-    ];
-    if (r.title_enriched && r.linkedin_title) {
-      kids.push(h('div', { class: 'li', title: 'LinkedIn / web: ' + r.linkedin_title, text: 'LinkedIn: ' + r.linkedin_title }));
-    }
-    var tags = [];
-    if (r.referrer) tags.push(h('span', { class: 'mp ref', title: 'Referrer / endorser: ' + r.referrer + (r.referral_source ? ' (' + r.referral_source + ')' : ''), text: 'Ref: ' + r.referrer }));
-    if (tags.length) kids.push(h('div', { class: 'tags' }, tags));
-    return h('div', { class: 'who' }, kids);
+    ]);
   }
   function recCell(r) {
     var rec = recKind(r);
@@ -85,74 +95,66 @@
     if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
     return h('div', { class: 'recwrap' }, kids);
   }
+  function pacValue(r) {
+    if (r.pac_decision) return r.pac_decision;
+    var st = r.stage || '';
+    var low = st.toLowerCase();
+    if (st === 'App Submitted') return 'Pending';
+    if (/exec circle won|won \(merged|verbal committ|decision pending|aligning|qualified lead|meeting scheduled|rescheduling|comped/.test(low)) return 'Approved';
+    if (low === 'denied' || low.indexOf('denied') === 0 || low === 'stay away' || low === 'do not solicit') return 'Denied';
+    if (/outreach|connected|nurture/.test(low)) return 'In pipeline';
+    if (/deleted|merged|moved to another/.test(low)) return 'Closed';
+    if ((r.outcome_group || '').indexOf('Approved') === 0) return 'Approved';
+    if ((r.outcome_group || '').indexOf('Denied') === 0) return 'Denied';
+    if ((r.outcome_group || '').indexOf('Unreviewed') === 0) return 'Pending';
+    return '';
+  }
   function pacCell(r) {
-    var d = r.pac_decision || '';
-    var cls = 'pac pending';
+    var d = pacValue(r);
+    var cls = 'pac muted';
     if (d === 'Approved') cls = 'pac approve';
     else if (d === 'Denied') cls = 'pac deny';
     else if (d === 'Pending') cls = 'pac pending';
-    else cls = 'pac muted';
-    var kids = [h('span', { class: cls, text: d || '—' })];
-    if (r.pac_match === 'Match') kids.push(h('span', { class: 'pac-ind match', title: 'Bot and PAC agree' }));
-    if (r.pac_match === 'Diff') kids.push(h('span', { class: 'pac-ind diff', title: 'Bot and PAC differ' }));
-    return h('div', { class: 'pacwrap' }, kids);
-  }
-  function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
-  function reasonCell(r) { return h('div', { class: 'reason trunc', title: r.reason || '', text: r.reason || '—' }); }
-  function laneCell(r) {
-    var pill = lanePill(r.lane, r.lane_reason);
-    if (!r.lane || !r.lane_reason) return pill;
-    return h('div', { class: 'lanestack' }, [
-      pill,
-      h('div', { class: 'lanereason', title: r.lane_reason, text: r.lane_reason })
+    return h('div', { class: 'pacwrap', title: r.pac_match ? ('Bot vs PAC: ' + r.pac_match) : '' }, [
+      h('span', { class: cls, text: d || '—' })
     ]);
   }
+  function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
+  function laneCell(r) { return lanePill(r.lane, r.lane_reason); }
 
-  var unreviewedCols = [
-    { label: 'Board stage', render: stageCell },
-    { label: 'Applicant', render: applicantCell },
-    { label: 'Lane', render: laneCell },
-    { label: 'Recommendation', render: recCell },
-    { label: 'Confidence', render: confCell },
-    { label: 'Reason', render: reasonCell, td: 'reason-td' }
+  var queueCols = [
+    { label: 'When', td: 'col-when', w: '85px', render: whenCell },
+    { label: 'Applicant', td: 'col-who', render: applicantCell },
+    { label: 'Lane', td: 'col-lane', w: '150px', render: laneCell },
+    { label: 'Recommendation', td: 'col-rec', w: '165px', render: recCell },
+    { label: 'Confidence', td: 'col-conf', w: '105px', render: confCell },
+    { label: 'PAC Decision', td: 'col-pac', w: '120px', render: pacCell }
   ];
-  var allDecisionCols = [
-    { label: 'Board stage', render: stageCell },
-    { label: 'Applicant', render: applicantCell },
-    { label: 'Lane', render: laneCell },
-    { label: 'Bot Decision', render: recCell },
-    { label: 'PAC Decision', render: pacCell },
-    { label: 'Confidence', render: confCell },
-    { label: 'Reason', render: reasonCell, td: 'reason-td' }
-  ];
-  var revisedCols = unreviewedCols;
+  var unreviewedCols = queueCols;
+  var allDecisionCols = queueCols;
+  var revisedCols = queueCols;
   var v8Cols = [
-    { label: 'Board stage', render: function (r) { return h('div', { class: 'stage', text: r.stage || dash(r.in_scope_group) }); } },
-    { label: 'Applicant', render: applicantCell },
-    { label: 'Framework', render: function (r) {
+    { label: 'When', td: 'col-when', w: '85px', render: whenCell },
+    { label: 'Applicant', td: 'col-who', render: applicantCell },
+    { label: 'Lane', td: 'col-lane', w: '150px', render: function (r) {
       var f = r.framework_outcome || '';
-      return h('span', { class: 'pill lane peri', title: f, text: (f || '—').toUpperCase() });
+      if (!f) return lanePill('', '');
+      return h('span', { class: 'pill lane peri', title: f, text: f });
     } },
-    { label: 'Recommendation', render: recCell },
-    { label: 'Confidence', render: confCell },
-    { label: 'Reason', render: reasonCell, td: 'reason-td' }
+    { label: 'Recommendation', td: 'col-rec', w: '165px', render: recCell },
+    { label: 'Confidence', td: 'col-conf', w: '105px', render: confCell },
+    { label: 'PAC Decision', td: 'col-pac', w: '120px', render: pacCell }
   ];
   var auditCols = [
-    { label: 'Board stage', render: stageCell },
-    { label: 'Applicant', render: applicantCell },
-    { label: 'Lane', render: function (r) {
-      if (r.lane) return lanePill(r.lane, r.lane_reason);
-      return h('span', { class: 'pill lane gray', title: r.outcome_group, text: dash((r.outcome_group || '').split(' (')[0]).toUpperCase() });
-    } },
-    { label: 'Recommendation', render: function (r) {
+    { label: 'When', td: 'col-when', w: '85px', render: whenCell },
+    { label: 'Applicant', td: 'col-who', render: applicantCell },
+    { label: 'Lane', td: 'col-lane', w: '150px', render: function (r) { return lanePill(r.lane, r.lane_reason); } },
+    { label: 'Recommendation', td: 'col-rec', w: '165px', render: function (r) {
       var d = r.decision || r.bot_decision;
       return recCell({ decision: d, strength: r.decision ? r.strength : '', auto_approve: false, recommendation: r.decision ? recKind(r) : d });
     } },
-    { label: 'Confidence', render: function (r) { return confCell({ confidence: r.decision ? r.confidence : r.bot_confidence }); } },
-    { label: 'Reason', render: function (r) {
-      var txt = r.reason || (r.v21_pass ? 'Passes V2.1 gates 2–10' : r.v21_failed ? 'Failed: ' + r.v21_failed : r.outcome_group);
-      return h('div', { class: 'reason trunc', title: txt, text: dash(txt) });
-    }, td: 'reason-td' }
+    { label: 'Confidence', td: 'col-conf', w: '105px', render: function (r) { return confCell({ confidence: r.decision ? r.confidence : r.bot_confidence }); } },
+    { label: 'PAC Decision', td: 'col-pac', w: '120px', render: pacCell }
   ];
 
   var VIEWS = [
@@ -346,16 +348,21 @@
   // ---------- table ----------
   function renderTable(d) {
     var c = cfg(), t = $('tbl'); clear(t);
-    t.appendChild(h('thead', null, [h('tr', null, c.cols.map(function (col) { return h('th', { text: col.label }); }))]));
+    t.appendChild(h('colgroup', null, c.cols.map(function (col) {
+      return h('col', col.w ? { style: 'width:' + col.w } : null);
+    })));
+    t.appendChild(h('thead', null, [h('tr', null, c.cols.map(function (col) { return h('th', { class: col.td || '', text: col.label }); }))]));
     var body = h('tbody');
     if (!d.rows.length) {
-      body.appendChild(h('tr', null, [h('td', { colspan: String(c.cols.length) }, [h('div', { class: 'empty', text: 'No rows match the current search and filters.' })])]));
+      body.appendChild(h('tr', { class: 'empty-row' }, [h('td', { colspan: String(c.cols.length) }, [h('div', { class: 'empty', text: 'No rows match the current search and filters.' })])]));
     }
     d.rows.forEach(function (r) {
       var tr = h('tr', { tabindex: '0', 'data-id': r.id, class: state.selected === r.id ? 'sel' : '' },
         c.cols.map(function (col) { return h('td', { class: col.td || '' }, [col.render(r)]); }));
       tr.addEventListener('click', function () { openDrawer(r, tr); });
-      tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(r, tr); } });
+      tr.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(r, tr); }
+      });
       body.appendChild(tr);
     });
     t.appendChild(body);
@@ -434,16 +441,18 @@
         h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
           lanePill(r.lane, r.lane_reason),
           r.pac_match ? h('span', { class: 'chip ' + (r.pac_match === 'Match' ? 'green' : 'red'), style: 'margin-left:8px', text: r.pac_match }) : null
-        ].filter(Boolean))
-      ]));
+        ].filter(Boolean)),
+        r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null
+      ].filter(Boolean)));
     } else {
       decisionKids.push(h('div', { class: 'box' }, [
         h('div', { class: 't', text: 'Lane' }),
         h('div', null, [lanePill(r.lane, r.lane_reason)]),
+        r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null,
         h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
           boolPill(r.auto_approve, 'Auto-Approve Ready', 'Not auto-approve ready')
         ])
-      ]));
+      ].filter(Boolean)));
     }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
     kids.push(enrichSec(r));
@@ -465,8 +474,9 @@
         decisionBox('Recommendation', r),
         h('div', { class: 'box' }, [
           h('div', { class: 't', text: 'Lane' }),
-          h('div', null, [lanePill(r.lane, r.lane_reason)])
-        ])
+          h('div', null, [lanePill(r.lane, r.lane_reason)]),
+          r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null
+        ].filter(Boolean))
       ])));
     } else {
       kids.push(sec('Decision', h('div', { class: 'muted', text: 'This deal was not scored in the decisions file.' })));
@@ -533,11 +543,26 @@
     $('d-close').focus();
   }
   function closeDrawer() {
-    state.selected = null;
     $('drawer').classList.remove('open'); $('scrim').classList.remove('open');
     $('drawer').setAttribute('aria-hidden', 'true');
-    Array.prototype.forEach.call(document.querySelectorAll('#tbl tbody tr.sel'), function (x) { x.classList.remove('sel'); });
     if (lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+  }
+  function moveSelection(dir) {
+    var d = state.data;
+    if (!d || !d.rows || !d.rows.length || cfg().kind === 'static') return;
+    var rows = d.rows;
+    var idx = -1;
+    if (state.selected) {
+      for (var i = 0; i < rows.length; i++) {
+        if (String(rows[i].id) === String(state.selected)) { idx = i; break; }
+      }
+    }
+    if (dir > 0) idx = Math.min(rows.length - 1, idx + 1);
+    else idx = Math.max(0, idx < 0 ? 0 : idx - 1);
+    var r = rows[idx];
+    var tr = document.querySelector('#tbl tbody tr[data-id="' + String(r.id).replace(/"/g, '') + '"]');
+    openDrawer(r, tr);
+    if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: 'nearest' });
   }
 
   // ---------- methodology (static) ----------
@@ -672,7 +697,14 @@
 
   $('d-close').addEventListener('click', closeDrawer);
   $('scrim').addEventListener('click', closeDrawer);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeDrawer(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    e.preventDefault();
+    moveSelection(e.key === 'ArrowDown' ? 1 : -1);
+  });
   $('signout').addEventListener('click', signOut);
   $('refresh').addEventListener('click', function () { load(); });
 
