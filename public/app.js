@@ -64,11 +64,19 @@
   function applicantCell(r) {
     var sub = r.title || r.organization || '';
     if (r.title && r.organization) sub = r.title + ' · ' + r.organization;
-    return h('div', { class: 'who' }, [
+    var kids = [
       h('div', { class: 'nm', text: r.name || '—' }),
       h('div', { class: 'em', title: r.email || '', text: r.email || '—' }),
       h('div', { class: 'org', title: sub, text: sub || '—' })
-    ]);
+    ];
+    if (r.title_enriched && r.linkedin_title) {
+      kids.push(h('div', { class: 'li', title: 'LinkedIn / web: ' + r.linkedin_title, text: 'LinkedIn: ' + r.linkedin_title }));
+    }
+    var tags = [];
+    if (r.referrer) tags.push(h('span', { class: 'mp ref', title: 'Referrer / endorser: ' + r.referrer + (r.referral_source ? ' (' + r.referral_source + ')' : ''), text: 'Ref: ' + r.referrer }));
+    if (r.identity_flag) tags.push(h('span', { class: 'mp idf', title: r.identity_flag, text: 'Identity Check' }));
+    if (tags.length) kids.push(h('div', { class: 'tags' }, tags));
+    return h('div', { class: 'who' }, kids);
   }
   function recCell(r) {
     var kids = [decisionPill(r.decision)];
@@ -122,19 +130,19 @@
       key: 'unreviewed', nav: 'Unreviewed', title: 'Unreviewed',
       navSub: function (c) { return c + ' awaiting review'; },
       subtitle: 'Applications still at the App Submitted stage, scored with the revised fit-only framework.',
-      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change']
+      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change', 'enrich']
     },
     {
       key: 'revised', nav: 'Revised Decisions', title: 'Revised Decisions',
       navSub: function (c) { return 'All ' + c + ' scored applicants'; },
       subtitle: 'Every deal scored with the revised framework, with the lane assignment and any change from the prior decision.',
-      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change']
+      cols: revisedCols, kind: 'revised', filters: ['decision', 'lane', 'change', 'enrich']
     },
     {
       key: 'audit', nav: 'Calibration Audit', title: 'Calibration Audit',
       navSub: function (c, s) { return s ? s.audit.decided + ' decided + ' + s.audit.unreviewed + ' unreviewed' : c + ' deals'; },
       subtitle: 'All decided deals plus the unreviewed queue, checked against the V2 and V2.1 all-approvals gates.',
-      cols: auditCols, kind: 'audit', filters: ['outcome_group', 'v2', 'v21', 'bot'], calib: true
+      cols: auditCols, kind: 'audit', filters: ['outcome_group', 'v2', 'v21', 'bot', 'enrich'], calib: true
     },
     {
       key: 'applicants', nav: 'Applicants', title: 'Applicants',
@@ -147,6 +155,12 @@
       navSub: function () { return 'BLC invitee evaluations'; },
       subtitle: 'Decisions for BLC invitees (v8 framework).',
       cols: v8Cols, kind: 'v8', filters: ['decision', 'strength', 'flipped', 'scope']
+    },
+    {
+      key: 'methodology', nav: 'Methodology', title: 'Methodology',
+      navSub: function () { return 'Scoring rules & auto-approve gate'; },
+      subtitle: 'How PACExecApproval scores Executive Circle applicants: fit-only rules, the auto-approve gate, lanes, and accuracy against human PAC decisions.',
+      kind: 'static', filters: []
     }
   ];
 
@@ -179,7 +193,7 @@
       nav.appendChild(h('button', {
         type: 'button', class: v.key === state.view ? 'active' : '',
         onclick: function () { switchView(v.key); }
-      }, [h('span', { class: 'nt', text: v.nav }), h('span', { class: 'ns', text: c === undefined ? '' : v.navSub(c, navSummary[v.key]) })]));
+      }, [h('span', { class: 'nt', text: v.nav }), h('span', { class: 'ns', text: v.kind === 'static' ? v.navSub() : (c === undefined ? '' : v.navSub(c, navSummary[v.key])) })]));
     });
   }
   function switchView(key) {
@@ -230,6 +244,11 @@
       if (name === 'bot') node = sel('bot', 'Bot decision: any', opts(fx.bot), v);
       if (name === 'flipped') node = sel('flipped', 'Flipped vs v7: any', [{ value: 'yes', text: 'Flipped from v7' }, { value: 'no', text: 'Not flipped' }], v);
       if (name === 'scope') node = sel('scope', 'All scope groups', opts(fx.scopes), v);
+      if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
+        { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
+        { value: 'flagged', text: 'Identity Flagged' }, { value: 'title_enriched', text: 'Title Enriched' },
+        { value: 'enrich_changed', text: 'Decision changed by enrichment' }
+      ], v);
       if (node) tb.appendChild(node);
     });
     tb.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: function () {
@@ -274,6 +293,17 @@
   }
   function renderCalib(d) {
     var box = $('calib'); clear(box);
+    if (cfg().kind === 'revised' && d.summary && d.summary.enrichment) {
+      var e = d.summary.enrichment;
+      box.classList.remove('hidden');
+      box.appendChild(h('span', { class: 'lead', text: 'Referral & enrichment' }));
+      box.appendChild(h('span', null, [h('b', { text: String(e.has_referrer) }), ' with referrer']));
+      box.appendChild(h('span', null, [h('b', { text: String(e.web_enriched) }), ' web-enriched']));
+      box.appendChild(h('span', null, [h('b', { text: String(e.title_enriched) }), ' title enriched']));
+      box.appendChild(h('span', null, [h('b', { text: String(e.identity_flagged) }), ' identity flagged']));
+      box.appendChild(h('span', { class: 'hl' }, [h('b', { text: String(e.enrichment_changed) }), ' decisions updated by enrichment']));
+      return;
+    }
     if (!cfg().calib) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     var a = d.summary.audit;
@@ -339,6 +369,38 @@
     ].filter(Boolean)));
   }
 
+  function linkNode(url) {
+    if (!url || !/^https:\/\/([a-z0-9-]+\.)*linkedin\.com\//i.test(url)) return null;
+    return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer nofollow', class: 'extlink', text: url.replace(/^https:\/\/(www\.)?/i, '') + ' ↗' });
+  }
+  function statusChip(st) {
+    var cls = st === 'Identity Mismatch' ? 'amber' : (st === 'Title Updated' || st === 'Verified Match') ? 'green' : '';
+    return h('span', { class: 'chip ' + cls, text: st || 'Board Only' });
+  }
+  function enrichSec(r) {
+    var kids = [];
+    if (r.identity_flag) {
+      kids.push(h('div', { class: 'warnbox' }, [h('b', { text: 'Identity Check · ' }), r.identity_flag]));
+    }
+    kids.push(kv([
+      ['Referrer / Endorser', r.referrer ? h('span', { class: 'mp ref', text: r.referrer }) : 'None on Deal Board'],
+      ['Referral source', r.referral_source],
+      ['Board title', r.title],
+      ['LinkedIn / Web title', r.linkedin_title],
+      ['LinkedIn profile', linkNode(r.linkedin_url) || '—'],
+      ['Enrichment status', statusChip(r.enrichment_status)]
+    ]));
+    if (r.enrichment_notes) kids.push(h('div', { class: 'reason-box', style: 'margin-top:12px', text: r.enrichment_notes }));
+    return sec('Enrichment & Referral', h('div', null, kids));
+  }
+  function preEnrichSec(r) {
+    if (!r.enrichment_changed || !r.pre_decision) return null;
+    return sec('Before vs after enrichment', h('div', { class: 'compare' }, [
+      decisionBox('Before enrichment', r.pre_decision, r.pre_strength, r.pre_confidence),
+      decisionBox('After enrichment', r.decision, r.strength, r.confidence)
+    ]));
+  }
+
   function drawerRevised(r) {
     var kids = [];
     kids.push(sec('Decision: old vs revised', h('div', { class: 'compare' }, [
@@ -349,6 +411,8 @@
       ['Lane', lanePill(r.lane)], ['Decision change', changePill(r.change)],
       ['Auto-approve ready', boolPill(r.auto_approve, 'Yes', 'No')]
     ])));
+    var pe = preEnrichSec(r); if (pe) kids.push(pe);
+    kids.push(enrichSec(r));
     kids.push(contactSec(r));
     kids.push(sec('Deal', kv([
       ['Current board stage', r.stage], ['Stage at scoring', r.stage_at_scoring], ['Scored on', r.scored_on],
@@ -377,6 +441,7 @@
       ['Bot confidence', pctText(r.bot_confidence)], ['Gate 1 (conf ≥ 80%)', r.gate1],
       ['V2 gates 2–10', boolPill(r.v2_pass, 'Pass', 'Fail')], ['V2.1 gates 2–10', boolPill(r.v21_pass, 'Pass', 'Fail')]
     ])));
+    kids.push(enrichSec(r));
     kids.push(contactSec(r));
     kids.push(sec('Deal', kv([
       ['Category', r.category], ['Title bucket', r.title_bucket], ['Email type', r.email_type],
@@ -440,9 +505,102 @@
     if (lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
   }
 
+  // ---------- methodology (static) ----------
+  var METHOD = {
+    questions: [
+      ['Can they create real opportunities?', 'Influence, network and business impact that can open doors for athletes after sport.'],
+      ['Will they deliver (give-first)?', 'Concrete commitments of time, expertise or introductions, not a pitch for their own services.']
+    ],
+    dims: [['Community Contribution', 25], ['Influence', 25], ['Network', 18], ['Business Impact', 17], ['Experience', 15]],
+    rules: [
+      ['Client acquisition & athlete-facing practitioners', 'Lean Decline (Borderline) unless an established C-suite / partner with clear scale and give-first commitments.'],
+      ['Owners & founders', 'Auto-eligible only with a C-suite title (e.g. Founder & CEO) on a company domain and no small / early-stage signal. Owner or Founder alone stays in Human Review.'],
+      ['Seniority floor', 'Manager, Coordinator, Associate and PM titles lean Decline without P&L, a referral, or a senior LinkedIn role. Students always Decline.'],
+      ['Thin info', 'Never approve on a company name alone. A blank title caps confidence at 55% Borderline.'],
+      ['Contribution', 'A missing answer is neutral (settle it on the call), but one-word or self-serving answers ("networking", "exposure") are weak intent.'],
+      ['Athlete routing first', 'Current / former pro, Olympian or national-team athletes route to Athlete / Signature review first. Amateur sport (e.g. inter-county GAA) does not.'],
+      ['Outreach & relationship records', 'Never auto-deny outreach or relationship records in outbound / advanced stages.'],
+      ['Full referral & endorsement reading', 'Read endorsed_by, referral_name, exec_circle_origin and endorsement_code_issued across the deal and all associated contacts. Warm intros from PAC leaders make Network Strong.'],
+      ['Stay-away list', 'Anyone in Stay Away or Do NOT Solicit is declined.'],
+      ['Fit-only LinkedIn / web enrichment & identity checks', 'Enrich blank, stale or below-floor titles from LinkedIn / web strictly for role and scale. Never use post-decision notes as fit evidence. Flag Identity Mismatch when contacts conflict or the email domain disagrees with the LinkedIn URL.']
+    ],
+    gate: ['Confidence at least 80%', 'Senior title (C-suite, President, Partner / MD, SVP+)', 'Named organization + company email domain',
+      'Not a watch category (wealth, insurance, agency, real estate, lending)', 'Not a practitioner / consultant selling to athletes',
+      'Athlete signal handled (routed to athlete review first)', 'Not selling / self-serving intent', 'Established / confirmed scale',
+      'Sufficient information on the record', 'Not stay-away, do-not-solicit or a duplicate'],
+    lanes: [
+      ['AUTO-APPROVE', 'emerald', 'Auto-Approve Ready (Shadow Mode)', 'Passes all 10 gate checks. Shown as a recommendation only; PAC still confirms, and the team background check stays in place.'],
+      ['HUMAN REVIEW', 'peri', 'Human Review', 'Lean-approve or borderline calls that need a reviewer or a discovery call.'],
+      ['WATCH CATEGORY', 'peri', 'Watch Category', 'Wealth, insurance, agency, lending, real estate and athlete-services roles; filter-line call required.'],
+      ['ATHLETE ROUTING', 'peri', 'Athlete Routing', 'Current / former pros, Olympians and national-team athletes go to Athlete / Signature review first.'],
+      ['RELATIONSHIP', 'orange', 'Relationship-Sourced', 'Warm intros, referrals and outbound / advanced-stage relationship records; never auto-denied.'],
+      ['SUGGESTED DENY', 'neutral', 'Suggested Deny', 'Below the fit bar on the record; a human makes the final call.']
+    ],
+    accuracy: [
+      ['Old rules', '75.8%', '160 / 211 human decisions matched', ''],
+      ['Dec 1 calibrated', '95.3%', '201 / 211 human decisions matched', ''],
+      ['With referral & LinkedIn enrichment', '~98.1–98.6%', '207–208 / 211 human decisions matched', 'hl']
+    ]
+  };
+  function mCard(title, body, extra) {
+    return h('section', { class: 'mcard' + (extra ? ' ' + extra : '') }, [h('h3', { text: title })].concat(body));
+  }
+  function renderMethodology() {
+    var m = $('method');
+    if (m.firstChild) return;
+    m.appendChild(mCard('Two core questions & fit-only scope', [
+      h('div', { class: 'mq' }, METHOD.questions.map(function (q, i) {
+        return h('div', { class: 'mqi' }, [h('span', { class: 'mnum', text: String(i + 1) }), h('div', null, [h('b', { text: q[0] }), h('p', { text: q[1] })])]);
+      })),
+      h('p', { class: 'mnote', text: 'Fit only: no background or conduct checks are part of scoring. PAC\u2019s team background check stays in place after any auto-approval.' })
+    ]));
+    m.appendChild(mCard('5 weighted dimensions', [h('div', { class: 'mdims' }, METHOD.dims.map(function (d) {
+      return h('div', { class: 'mdim' }, [
+        h('div', { class: 'mdk' }, [h('span', { text: d[0] }), h('b', { text: d[1] + '%' })]),
+        h('div', { class: 'mbar' }, [h('span', { style: 'width:' + (d[1] * 4) + '%' })])
+      ]);
+    }))]));
+    m.appendChild(mCard('10 calibration rules (Dec 2026)', [h('ol', { class: 'mrules' }, METHOD.rules.map(function (r) {
+      return h('li', null, [h('b', { text: r[0] + '. ' }), r[1]]);
+    }))], 'wide'));
+    m.appendChild(mCard('10-point Auto-Approve Ready gate', [
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Shadow mode \u00b7 requires \u2265 80% confidence \u00b7 never auto-deny. Every check must pass.' }),
+      h('div', { class: 'gates' }, METHOD.gate.map(function (g, i) {
+        return h('div', { class: 'gate pass' }, [h('span', { class: 'gi', text: '\u2713' }), h('span', null, [h('span', { class: 'gn', text: 'G' + (i + 1) + ' ' }), g])]);
+      }))
+    ]));
+    m.appendChild(mCard('Operational lanes', [h('div', { class: 'mlanes' }, METHOD.lanes.map(function (l) {
+      return h('div', { class: 'mlane' }, [h('span', { class: 'pill lane ' + l[1], text: l[0] }), h('div', null, [h('b', { text: l[2] }), h('p', { text: l[3] })])]);
+    }))]));
+    m.appendChild(mCard('Accuracy vs. human PAC decisions', [
+      h('div', { class: 'macc' }, METHOD.accuracy.map(function (a) {
+        return h('div', { class: 'maccs ' + a[3] }, [h('div', { class: 'mk', text: a[0] }), h('div', { class: 'mv', text: a[1] }), h('div', { class: 'ms', text: a[2] })]);
+      })),
+      h('div', { class: 'mauto' }, [
+        h('span', { class: 'auto', style: 'margin-left:0', text: 'AUTO' }),
+        h('span', null, [' Auto-Approve Ready precision: ', h('b', { text: '100% (6/6)' }), ' in the scored set and ', h('b', { text: '97.4% (38/39)' }), ' across all 300 non-comped decided deals.'])
+      ])
+    ], 'wide'));
+  }
+
   // ---------- load ----------
+  function showStatic(on) {
+    $('strip').classList.toggle('hidden', on);
+    $('tblwrap').classList.toggle('hidden', on);
+    $('method').classList.toggle('hidden', !on);
+    if (on) $('calib').classList.add('hidden');
+  }
   function load(full) {
     var my = ++state.seq;
+    var c0 = cfg();
+    if (c0.kind === 'static') {
+      $('title').textContent = c0.title;
+      $('subtitle').textContent = c0.subtitle;
+      document.title = c0.title + ' · PACExecApproval';
+      showStatic(true); renderMethodology(); renderNav();
+      return;
+    }
+    showStatic(false);
     api('/api/views/' + encodeURIComponent(state.view) + qs()).then(function (d) {
       if (my !== state.seq) return;
       state.data = d;

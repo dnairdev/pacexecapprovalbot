@@ -44,6 +44,23 @@ DASHBOARD_PASSWORD='choose-a-password' npm start   # http://localhost:3000
 
 Replace the CSV files in `data/` (keep file names and headers), commit, and push. Render redeploys automatically.
 
+The Unreviewed and Revised Decisions views read `data/exec_circle_revised_decisions_latest.csv`
+(Dec 1 rescore + Dec 2 applications + referral / LinkedIn enrichment). Enrichment columns:
+
+| Column | Meaning |
+| --- | --- |
+| `referrer` | Referrer / endorser consolidated from the Deal Board deal and all associated contacts (`endorsed_by`, `referral_name`, `exec_circle_origin`, endorsement codes) |
+| `referral_source` | Where each referral came from, e.g. `Deal: endorsed_by`, `Contact: referral_name`, `Origin: Chip Chat Intro` |
+| `linkedin_url` | LinkedIn profile from the Deal Board contact or public web search |
+| `linkedin_title` | Current role from public LinkedIn / web search (fit-only: role and scale) |
+| `enrichment_status` | `Verified Match`, `Title Updated`, `Identity Mismatch`, `Not Found`, or `Board Only` |
+| `identity_flag` | e.g. `Multiple conflicting contacts`, `Email domain disagrees with LinkedIn URL` |
+| `enrichment_notes` | One-line summary of what the referral fields and web search found, including any decision flip |
+| `pre_enrichment_*` | Decision, strength, confidence and lane before enrichment |
+
+The **Methodology** tab documents the fit-only scoring rules, the 10-point Auto-Approve Ready gate, the operational
+lanes, and accuracy against human PAC decisions.
+
 ## Deploy on Render
 
 `render.yaml` defines the `pacexecapprovalbot` web service (Node, starter plan, Virginia). When creating the Blueprint,

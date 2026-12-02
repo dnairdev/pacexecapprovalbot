@@ -40,6 +40,41 @@ const COOKIE_NAME = 'pacexec_session';
 // Data loading (server side only; never served statically)
 // ---------------------------------------------------------------------------
 const DATA_DIR = path.join(__dirname, 'data');
+// Latest revised decisions (Dec 1 rescore + Dec 2 applications + referral / LinkedIn enrichment)
+const REVISED_FILE = 'exec_circle_revised_decisions_latest.csv';
+
+// Only allow plain https LinkedIn profile links through to the browser.
+function safeLinkedIn(v) {
+  const t = s(v);
+  if (!t) return '';
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    if (!/(^|\.)linkedin\.com$/i.test(u.hostname)) return '';
+    u.protocol = 'https:';
+    return u.toString();
+  } catch (e) {
+    return '';
+  }
+}
+function enrichmentFields(r) {
+  const title = s(r.stated_title);
+  const liTitle = s(r.linkedin_title);
+  return {
+    referrer: s(r.referrer),
+    referral_source: s(r.referral_source),
+    linkedin_url: safeLinkedIn(r.linkedin_url),
+    linkedin_title: liTitle,
+    enrichment_status: s(r.enrichment_status) || 'Board Only',
+    identity_flag: s(r.identity_flag),
+    enrichment_notes: s(r.enrichment_notes),
+    title_enriched: !!liTitle && liTitle.toLowerCase() !== title.toLowerCase(),
+    pre_decision: s(r.pre_enrichment_decision),
+    pre_strength: s(r.pre_enrichment_strength),
+    pre_confidence: num(r.pre_enrichment_confidence_pct),
+    pre_lane: s(r.pre_enrichment_lane),
+  };
+}
 
 function readCsv(file) {
   const text = fs.readFileSync(path.join(DATA_DIR, file), 'utf8');
@@ -102,7 +137,7 @@ function gatesFromText(text) {
 
 function loadAll() {
   const auditRaw = readCsv('exec_circle_all_approvals_2026-12-01.csv');
-  const revisedRaw = readCsv('exec_circle_revised_decisions_2026-12-01.csv');
+  const revisedRaw = readCsv(REVISED_FILE);
   const v8Raw = readCsv('exec_circle_decisions_v8.csv');
   const blcRaw = readCsv('blc_invitee_decisions_v8.csv');
 
@@ -141,7 +176,9 @@ function loadAll() {
       endorsed_by: s(a.endorsed_by),
       record_source: s(a.record_source),
       answer_excerpt: s(a.application_answer_excerpt),
+      ...enrichmentFields(r),
     };
+    row.enrichment_changed = /\(enrichment\)/i.test(row.change);
     row.flipped = /^Flipped/i.test(row.change);
     row.changed = row.change !== '' && !/^Unchanged/i.test(row.change);
     return row;
@@ -188,6 +225,7 @@ function loadAll() {
       old_confidence: rv ? num(rv.old_confidence_pct) : null,
       reason: rv ? s(rv.revised_reason) : '',
       gates: rv ? gateBreakdown(rv.gate_criteria_failed) : [],
+      ...(rv ? enrichmentFields(rv) : enrichmentFields({ endorsed_by: '' })),
     };
   });
 
@@ -241,6 +279,10 @@ const REVISED_COLS = [
   ['old_decision', 'Old Decision'], ['old_strength', 'Old Strength'], ['old_confidence', 'Old Confidence %'],
   ['change', 'Decision Change'], ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
+  ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
+  ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Identity Flag'],
+  ['enrichment_notes', 'Enrichment Notes'], ['pre_decision', 'Pre-Enrichment Decision'],
+  ['pre_confidence', 'Pre-Enrichment Confidence %'],
 ];
 const AUDIT_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
@@ -249,6 +291,9 @@ const AUDIT_COLS = [
   ['record_source', 'Record Source'], ['bot_decision', 'Bot Decision'], ['bot_confidence', 'Bot Confidence %'],
   ['gate1', 'Gate 1 (Conf >= 80)'], ['v2_pass', 'V2 Gates 2-10 Pass'], ['v2_failed', 'V2 Gates Failed'],
   ['v21_pass', 'V2.1 Gates 2-10 Pass'], ['v21_failed', 'V2.1 Gates Failed'],
+  ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
+  ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Identity Flag'],
+  ['enrichment_notes', 'Enrichment Notes'],
 ];
 const V8_COLS = [
   ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'], ['title', 'Title'],
@@ -278,7 +323,8 @@ const LANES = [
 ];
 
 function searchText(r) {
-  return [r.name, r.email, r.organization, r.title, r.deal_id, r.reason, r.lane].join(' ').toLowerCase();
+  return [r.name, r.email, r.organization, r.title, r.deal_id, r.reason, r.lane, r.referrer, r.linkedin_title]
+    .join(' ').toLowerCase();
 }
 for (const v of Object.values(VIEWS)) for (const r of v.rows) Object.defineProperty(r, '_q', { value: searchText(r), enumerable: false });
 
@@ -293,6 +339,14 @@ function applyFilters(viewKey, query) {
   return view.rows.filter((r) => {
     if (q && !r._q.includes(q)) return false;
     if (f('decision') && r.decision !== f('decision')) return false;
+    const en = f('enrich');
+    if (en && view.kind !== 'v8') {
+      if (en === 'has_ref' && !r.referrer) return false;
+      if (en === 'missing_ref' && r.referrer) return false;
+      if (en === 'flagged' && !r.identity_flag) return false;
+      if (en === 'title_enriched' && !r.title_enriched) return false;
+      if (en === 'enrich_changed' && !r.enrichment_changed) return false;
+    }
     if (f('strength') && r.strength !== f('strength')) return false;
     if (view.kind === 'revised') {
       if (f('lane') && r.lane !== f('lane')) return false;
@@ -360,6 +414,16 @@ function auditSummary(rows) {
   };
 }
 
+function enrichSummary(rows) {
+  return {
+    has_referrer: rows.filter((r) => r.referrer).length,
+    title_enriched: rows.filter((r) => r.title_enriched).length,
+    identity_flagged: rows.filter((r) => r.identity_flag).length,
+    enrichment_changed: rows.filter((r) => r.enrichment_changed).length,
+    web_enriched: rows.filter((r) => r.enrichment_status && r.enrichment_status !== 'Board Only').length,
+  };
+}
+
 function summarize(viewKey) {
   const view = VIEWS[viewKey];
   const rows = view.rows;
@@ -370,6 +434,7 @@ function summarize(viewKey) {
     base.auto_approve = rows.filter((r) => r.auto_approve).length;
     base.flipped = rows.filter((r) => r.flipped).length;
     base.changed = rows.filter((r) => r.changed).length;
+    base.enrichment = enrichSummary(rows);
   } else if (view.kind === 'audit') {
     base.audit = auditSummary(rows);
   } else {
