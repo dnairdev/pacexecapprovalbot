@@ -156,7 +156,7 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .mrules li::marker { color: var(--orange); font-weight: 700; }
 .mrules b { color: var(--text-nav); }
 .mlanes { display: grid; gap: 10px; }
-.mlane { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: start; }
+.mlane { display: grid; grid-template-columns: 168px 1fr; gap: 12px; align-items: start; }
 .mlane .pill { justify-self: start; margin-top: 2px; }
 .mlane b { color: var(--text-nav); font-size: 13px; }
 .macc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -175,6 +175,11 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .lane.peri { background: #c7d2fe; color: #1e3a8a; }
 .lane.orange { background: #ea580c; color: #fff; }
 .lane.emerald { background: #bbf7d0; color: #065f46; }
+.lane.teal { background: #99f6e4; color: #115e59; }
+.lane.gold { background: #fde68a; color: #92400e; }
+.lane.mint { background: #d9f99d; color: #3f6212; }
+.lane.amber { background: #fed7aa; color: #9a3412; }
+.lane.rose { background: #fecdd3; color: #9f1239; }
 .lane.neutral { background: transparent; color: #a1a1aa; border: 1px solid var(--border-active); padding: 2px 9px; }
 .lane.gray { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 2px 9px; }
 .rec { font-size: 12px; padding: 3px 12px; }
@@ -253,3 +258,14 @@ td.reason-td { width: 100%; max-width: 0; min-width: 220px; }
   .gates, .compare, .method, .macc { grid-template-columns: 1fr; }
   .strip .right { margin-left: 0; }
 }
+
+/* ---------- PAC decision comparison ---------- */
+.pacwrap { display: flex; align-items: center; gap: 8px; }
+.pac { font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.pac.approve { color: #86efac; }
+.pac.deny { color: #fda4af; }
+.pac.pending { color: #a1a1aa; }
+.pac.muted { color: #71717a; }
+.pac-ind { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.pac-ind.match { background: #22c55e; }
+.pac-ind.diff { background: #f43f5e; }

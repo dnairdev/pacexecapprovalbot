@@ -8,8 +8,8 @@ Private, read-only, password-protected dashboard for PAC Executive Circle applic
 | View | Source CSV | Rows |
 | --- | --- | --- |
 | Unreviewed (default) | `exec_circle_revised_decisions_latest.csv`, rows at `App Submitted` | 55 |
-| All Decisions | `exec_circle_revised_decisions_latest.csv` | 330 |
-| Calibration Audit | `exec_circle_all_approvals_2026-12-01.csv` | 443 |
+| All Decisions | `exec_circle_revised_decisions_latest.csv` | 247 evaluated (already-advanced relationship records excluded) |
+| Calibration Audit | `exec_circle_all_approvals_2026-12-01.csv` | 443 (historical benchmark across decided deals) |
 | Historical Applicants | `exec_circle_decisions_v8.csv` | 36 |
 | BLC Invitees | `blc_invitee_decisions_v8.csv` | 375 |
 
@@ -45,7 +45,15 @@ DASHBOARD_PASSWORD='choose-a-password' npm start   # http://localhost:3000
 Replace the CSV files in `data/` (keep file names and headers), commit, and push. Render redeploys automatically.
 
 The Unreviewed and All Decisions views read `data/exec_circle_revised_decisions_latest.csv`
-(Dec 1 rescore + Dec 2 applications + referral / LinkedIn enrichment). Enrichment columns:
+(Dec 1 rescore + Dec 2 applications + referral / LinkedIn enrichment). Already-advanced
+outbound / relationship records are excluded from evaluation. All Decisions shows Bot Decision
+and Confidence side-by-side with PAC Decision (Approved / Denied / Pending, derived from the
+current board stage), plus live Bot vs PAC agreement on decided deals. Lane pills are specific
+reasons (`AUTO-APPROVE`, `LINKEDIN ENRICHED`, `ENDORSED`, `EXEC FIT`, `CONFIRM SCALE`,
+`WATCH CATEGORY`, `ATHLETE ROUTING`, `NEEDS TITLE`, `PRACTITIONER`, `BELOW FLOOR`,
+`STAY AWAY`, `THIN / NO FIT`) — never a generic Human Review label.
+
+Enrichment columns:
 
 | Column | Meaning |
 | --- | --- |
@@ -56,6 +64,9 @@ The Unreviewed and All Decisions views read `data/exec_circle_revised_decisions_
 | `enrichment_status` | `Verified Match`, `Title Updated`, `Not Found`, or `Board Only` |
 | `identity_flag` | Lightweight contact note (e.g. two contacts on a deal, or an email domain that differs from a LinkedIn employer). Informational only — PCFI verifies identity downstream, so this never blocks a fit pre-approval. |
 | `enrichment_notes` | One-line summary of what the referral fields and web search found |
+| `lane` | Specific reason label shown in the table |
+| `lane_original` | Prior operational lane, kept for audit |
+| `pac_decision` | PAC Decision derived from current board stage: Approved, Denied, Pending, In pipeline, or Closed |
 
 The **Methodology** tab documents the fit-only scoring rules, the 10-point Auto-Approve Ready gate, the operational
 lanes, and accuracy against human PAC decisions.
