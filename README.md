@@ -48,10 +48,12 @@ The Unreviewed and All Decisions views read `data/exec_circle_revised_decisions_
 (Dec 1 rescore + Dec 2 applications + referral / LinkedIn enrichment). Already-advanced
 outbound / relationship records are excluded from evaluation. All Decisions shows Bot Decision
 and Confidence side-by-side with PAC Decision (Approved / Denied / Pending, derived from the
-current board stage), plus live Bot vs PAC agreement on decided deals. Lane pills are specific
-reasons (`AUTO-APPROVE`, `LINKEDIN ENRICHED`, `ENDORSED`, `EXEC FIT`, `CONFIRM SCALE`,
-`WATCH CATEGORY`, `ATHLETE ROUTING`, `NEEDS TITLE`, `PRACTITIONER`, `BELOW FLOOR`,
-`STAY AWAY`, `THIN / NO FIT`) — never a generic Human Review label.
+current board stage), plus live Bot vs PAC agreement on decided deals. The Lane column shows
+only the routing categories defined in PAC’s Executive Circle Qualification Framework:
+`WATCH CATEGORY` and `ATHLETE ROUTING` (the Framework section “Athletes and Former Athletes”),
+with the specific reason under the pill. Other rows have no lane pill. Auto-Approve Ready
+remains an `AUTO` tag on the Bot Decision, not a lane. Stay Away / Do NOT Solicit is a
+deal-board stage and a Framework red flag, not a lane.
 
 Enrichment columns:
 
@@ -64,7 +66,8 @@ Enrichment columns:
 | `enrichment_status` | `Verified Match`, `Title Updated`, `Not Found`, or `Board Only` |
 | `identity_flag` | Lightweight contact note (e.g. two contacts on a deal, or an email domain that differs from a LinkedIn employer). Informational only — PCFI verifies identity downstream, so this never blocks a fit pre-approval. |
 | `enrichment_notes` | One-line summary of what the referral fields and web search found |
-| `lane` | Specific reason label shown in the table |
+| `lane` | Doc-defined routing category only: `WATCH CATEGORY` or `ATHLETE ROUTING` (blank otherwise) |
+| `lane_reason` | Specific watch-category or athlete-routing reason shown under the lane pill |
 | `lane_original` | Prior operational lane, kept for audit |
 | `pac_decision` | PAC Decision derived from current board stage: Approved, Denied, Pending, In pipeline, or Closed |
 

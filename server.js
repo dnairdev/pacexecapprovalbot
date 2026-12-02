@@ -165,65 +165,49 @@ function pacMatch(rec, pac) {
   return 'Diff';
 }
 
-const WATCH_RE = /wealth|financial advisor|insurance|real estate|lending|player agency|athlete agency|watch category/i;
-const ATHLETE_RE = /olympian|\boly\b|national-team|national team|former pro|ex-pro|retired athlete|professional (golf|athlete)|athlete routing/i;
-const PRACT_RE = /practitioner|life coach|coaching practitioner|athlete-facing|therapist|physiotherap|dietitian|dietician|personal train|yoga|pilates|strength coach|athletic train|sports massag|chiropract|mental perform|single-studio|clinic owner/i;
-const FLOOR_RE = /student|seniority floor|below the seniority|below the fit bar|junior or non-executive|early-career|individual contributor|no authority/i;
-const STAY_RE = /stay away|do not solicit|not a genuine application|offensive joke/i;
-const SCALE_RE = /founder|owner|co-founder|operator|scale unconfirmed|confirm revenue|confirm scale|confirm decision authority|rule 2/i;
+// Only the two routing categories defined in the PAC Executive Circle Qualification Framework.
+const WATCH_RE = /wealth|financial advisor|insurance|real estate|lending|mortgage|player agency|athlete agency|athlete management|watch category/i;
+const ATHLETE_RE = /olympian|\boly\b|national-team|national team|former pro|ex-pro|retired athlete|professional (golf|athlete)|athlete routing|pro athlete/i;
 
-function isBlankOrStaleTitle(stated, linkedinTitle, enrichmentStatus) {
-  const title = s(stated);
-  const li = s(linkedinTitle);
-  if (!title) return true;
-  if (enrichmentStatus === 'Title Updated' && li && title.toLowerCase() !== li.toLowerCase()) {
-    if (/student|intern|phd/i.test(title) && /ceo|chief|president|director|partner|founder|vp\b|vice president|officer/i.test(li)) {
-      return true;
-    }
-  }
-  return false;
+function isAthleteLane(r) {
+  const orig = s(r.lane_original || r.orig_lane || r.lane);
+  const blob = `${s(r.reason)} ${s(r.title)} ${s(r.name)} ${s(r.linkedin_title)}`;
+  return /athlete routing|athletes and former/i.test(orig) || ATHLETE_RE.test(blob);
+}
+
+function isWatchLane(r) {
+  const orig = s(r.lane_original || r.orig_lane || r.lane);
+  const blob = `${s(r.reason)} ${s(r.title)} ${s(r.linkedin_title)} ${s(r.category)}`;
+  return /watch category/i.test(orig) || WATCH_RE.test(blob);
 }
 
 function displayLane(r) {
-  const rec = r.recommendation || recOf(r.decision, r.strength);
-  const reason = s(r.reason);
-  const title = s(r.title);
-  const stage = s(r.stage);
-  const orig = s(r.lane_original || r.orig_lane);
-  const blob = `${reason} ${title}`;
+  // Doc-defined routing only. Stay Away / Do NOT Solicit is a deal-board stage and a red flag, not a lane.
+  if (isAthleteLane(r)) return 'ATHLETE ROUTING';
+  if (isWatchLane(r)) return 'WATCH CATEGORY';
+  return '';
+}
 
-  if (r.auto_approve) return 'AUTO-APPROVE';
-  if (stage === 'Do NOT Solicit' || stage === 'Stay Away' || STAY_RE.test(reason)) return 'STAY AWAY';
-  if (/athlete routing/i.test(orig) || (ATHLETE_RE.test(blob) && rec !== 'Approved')) return 'ATHLETE ROUTING';
-  if (/watch category/i.test(orig) || (WATCH_RE.test(blob) && rec !== 'Approved')) return 'WATCH CATEGORY';
-
-  if (rec === 'Approved') {
-    const li = s(r.linkedin_title);
-    if (s(r.enrichment_status) === 'Title Updated' && li && isBlankOrStaleTitle(title, li, r.enrichment_status) && !s(r.referrer)) {
-      return 'LINKEDIN ENRICHED';
+function laneReason(r) {
+  const lane = r.lane || displayLane(r);
+  const blob = `${s(r.reason)} ${s(r.title)} ${s(r.linkedin_title)} ${s(r.name)} ${s(r.organization)} ${s(r.category)}`;
+  if (lane === 'WATCH CATEGORY') {
+    if (/real estate|realtor|mortgage/i.test(blob)) return 'Real estate professional — filter-line conversation before approval';
+    if (/insurance/i.test(blob)) return 'Insurance professional — filter-line conversation before approval';
+    if (/wealth|financial advisor|financial adviser|financial consult/i.test(blob)) return 'Wealth manager / financial advisor — filter-line conversation before approval';
+    if (/agent|agency|athlete management|player management/i.test(blob)) return 'Agent / athlete management — filter-line conversation before approval';
+    return 'Watch category — filter-line conversation before approval';
+  }
+  if (lane === 'ATHLETE ROUTING') {
+    if (/olympian|\boly\b/i.test(blob)) return 'Olympian — directed to Athlete / Signature membership review first';
+    if (/national-team|national team/i.test(blob)) return 'National-team athlete — directed to Athlete / Signature membership review first';
+    if (/former pro|ex-pro|retired athlete|retired /i.test(blob)) return 'Former professional athlete — may choose Executive Circle or Signature membership';
+    if (/pro athlete|professional (golf|athlete)|current .*athlete|athlete routing/i.test(blob)) {
+      return 'Current or former professional athlete — directed to Athlete / Signature membership review first';
     }
-    if (s(r.referrer)) return 'ENDORSED';
-    return 'EXEC FIT';
+    return 'Athletes and Former Athletes — directed to Athlete / Signature membership review first';
   }
-
-  if (rec === 'Request more info') {
-    if (SCALE_RE.test(blob) && (title || s(r.linkedin_title))) {
-      if (!title && !s(r.linkedin_title)) return 'NEEDS TITLE';
-      return 'CONFIRM SCALE';
-    }
-    if (!title || /no stated title|no explicit approval credential|blank title|unclear role/i.test(reason)) {
-      return 'NEEDS TITLE';
-    }
-    return 'CONFIRM SCALE';
-  }
-
-  if (PRACT_RE.test(reason) || (/\b(coach|trainer|therapist)\b/i.test(title) && /practitioner|athlete-facing|selling|coach/i.test(reason))) {
-    return 'PRACTITIONER';
-  }
-  if (FLOOR_RE.test(reason) || /\b(student|intern|coordinator|associate|analyst|assistant)\b/i.test(title)) {
-    return 'BELOW FLOOR';
-  }
-  return 'THIN / NO FIT';
+  return '';
 }
 
 function loadAll() {
@@ -276,6 +260,7 @@ function loadAll() {
     row.changed = row.change !== '' && !/^Unchanged/i.test(row.change);
     row.recommendation = row.strength === 'Borderline' ? 'Request more info' : row.decision;
     row.lane = displayLane(row);
+    row.lane_reason = laneReason(row);
     row.pac_decision = s(r.pac_decision) || pacDecision(row.stage);
     row.pac_match = pacMatch(row.recommendation, row.pac_decision);
     return row;
@@ -374,7 +359,7 @@ const DATA = loadAll();
 // ---------------------------------------------------------------------------
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
-  ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'],
+  ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
   ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['strength', 'Strength'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
@@ -412,18 +397,8 @@ const VIEWS = {
 };
 
 const LANES = [
-  'AUTO-APPROVE',
-  'LINKEDIN ENRICHED',
-  'ENDORSED',
-  'EXEC FIT',
-  'CONFIRM SCALE',
   'WATCH CATEGORY',
   'ATHLETE ROUTING',
-  'NEEDS TITLE',
-  'PRACTITIONER',
-  'BELOW FLOOR',
-  'STAY AWAY',
-  'THIN / NO FIT',
 ];
 
 function searchText(r) {

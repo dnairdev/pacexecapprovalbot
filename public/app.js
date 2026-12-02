@@ -44,27 +44,17 @@
     return h('span', { class: 'chip ' + (s === 'Firm' ? '' : 'amber'), style: 'margin-left:8px', text: s.toLowerCase() });
   }
   var LANE_COLORS = {
-    'AUTO-APPROVE': 'emerald',
-    'LINKEDIN ENRICHED': 'teal',
-    'ENDORSED': 'gold',
-    'EXEC FIT': 'mint',
-    'CONFIRM SCALE': 'amber',
     'WATCH CATEGORY': 'peri',
-    'ATHLETE ROUTING': 'peri',
-    'NEEDS TITLE': 'gray',
-    'PRACTITIONER': 'rose',
-    'BELOW FLOOR': 'rose',
-    'STAY AWAY': 'rose',
-    'THIN / NO FIT': 'neutral'
+    'ATHLETE ROUTING': 'peri'
   };
   function laneLabel(l) {
     if (!l) return ['—', 'gray'];
     return [l, LANE_COLORS[l] || 'gray'];
   }
-  function lanePill(l) {
+  function lanePill(l, reason) {
     if (!l) return h('span', { class: 'pill lane gray', text: '—' });
     var x = laneLabel(l);
-    return h('span', { class: 'pill lane ' + x[1], title: l, text: x[0] });
+    return h('span', { class: 'pill lane ' + x[1], title: reason || l, text: x[0] });
   }
   function boolPill(v, yes, no) {
     return h('span', { class: 'chip ' + (v ? 'green' : ''), text: v ? yes : no });
@@ -109,7 +99,14 @@
   }
   function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
   function reasonCell(r) { return h('div', { class: 'reason trunc', title: r.reason || '', text: r.reason || '—' }); }
-  function laneCell(r) { return lanePill(r.lane); }
+  function laneCell(r) {
+    var pill = lanePill(r.lane, r.lane_reason);
+    if (!r.lane || !r.lane_reason) return pill;
+    return h('div', { class: 'lanestack' }, [
+      pill,
+      h('div', { class: 'lanereason', title: r.lane_reason, text: r.lane_reason })
+    ]);
+  }
 
   var unreviewedCols = [
     { label: 'Board stage', render: stageCell },
@@ -144,7 +141,7 @@
     { label: 'Board stage', render: stageCell },
     { label: 'Applicant', render: applicantCell },
     { label: 'Lane', render: function (r) {
-      if (r.lane) return lanePill(r.lane);
+      if (r.lane) return lanePill(r.lane, r.lane_reason);
       return h('span', { class: 'pill lane gray', title: r.outcome_group, text: dash((r.outcome_group || '').split(' (')[0]).toUpperCase() });
     } },
     { label: 'Recommendation', render: function (r) {
@@ -435,14 +432,14 @@
         h('div', { class: 't', text: 'PAC Decision' }),
         h('div', null, [pacCell(r)]),
         h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
-          lanePill(r.lane),
+          lanePill(r.lane, r.lane_reason),
           r.pac_match ? h('span', { class: 'chip ' + (r.pac_match === 'Match' ? 'green' : 'red'), style: 'margin-left:8px', text: r.pac_match }) : null
         ].filter(Boolean))
       ]));
     } else {
       decisionKids.push(h('div', { class: 'box' }, [
         h('div', { class: 't', text: 'Lane' }),
-        h('div', null, [lanePill(r.lane)]),
+        h('div', null, [lanePill(r.lane, r.lane_reason)]),
         h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
           boolPill(r.auto_approve, 'Auto-Approve Ready', 'Not auto-approve ready')
         ])
@@ -468,7 +465,7 @@
         decisionBox('Recommendation', r),
         h('div', { class: 'box' }, [
           h('div', { class: 't', text: 'Lane' }),
-          h('div', null, [lanePill(r.lane)])
+          h('div', null, [lanePill(r.lane, r.lane_reason)])
         ])
       ])));
     } else {
@@ -552,7 +549,7 @@
     dims: [['Community Contribution', 25], ['Influence', 25], ['Network', 18], ['Business Impact', 17], ['Experience', 15]],
     rules: [
       ['Client acquisition & athlete-facing practitioners', 'Lean Decline (Borderline) unless an established C-suite / partner with clear scale and give-first commitments.'],
-      ['Owners & founders', 'Auto-eligible only with a C-suite title (e.g. Founder & CEO) on a company domain and no small / early-stage signal. Owner or Founder alone stays in CONFIRM SCALE.'],
+      ['Owners & founders', 'Auto-eligible only with a C-suite title (e.g. Founder & CEO) on a company domain and no small / early-stage signal. Owner or Founder alone stays Request More Info so company size or revenue can be confirmed on the call.'],
       ['Seniority floor', 'Manager, Coordinator, Associate and PM titles lean Decline without P&L, a referral, or a senior LinkedIn role. Students always Decline.'],
       ['Thin info', 'Never approve on a company name alone. A blank title caps confidence at 55% Borderline.'],
       ['Contribution', 'A missing answer is neutral (settle it on the call), but one-word or self-serving answers ("networking", "exposure") are weak intent.'],
@@ -567,18 +564,8 @@
       'Athlete signal handled (routed to athlete review first)', 'Not selling / self-serving intent', 'Established / confirmed scale',
       'Sufficient information on the record', 'Not stay-away, do-not-solicit or a duplicate'],
     lanes: [
-      ['AUTO-APPROVE', 'emerald', 'Auto-Approve Ready', 'Passes all 10 shadow-mode gates at 80%+ confidence. PAC still confirms; pre-approved applicants then go through the PCFI identity check and the team background check.'],
-      ['LINKEDIN ENRICHED', 'teal', 'LinkedIn Enriched', 'Approved from a verified LinkedIn / web executive title after the form title was blank or stale.'],
-      ['ENDORSED', 'gold', 'Endorsed', 'Approved with a warm intro from a PAC leader or member.'],
-      ['EXEC FIT', 'mint', 'Exec Fit', 'Approved on a strong stated executive credential. Not AUTO, usually because of a personal email or an open scale gate.'],
-      ['CONFIRM SCALE', 'amber', 'Confirm Scale', 'Founder, owner or operator held to confirm company size or revenue.'],
-      ['WATCH CATEGORY', 'peri', 'Watch Category', 'Wealth, financial advisor, insurance, real estate, lending or athlete-agency role; filter-line call required.'],
-      ['ATHLETE ROUTING', 'peri', 'Athlete Routing', 'Current or former pro, Olympian or national-team athlete — Signature / Athlete routing first.'],
-      ['NEEDS TITLE', 'gray', 'Needs Title', 'Blank or unclear role that needs confirmation before a firm call.'],
-      ['PRACTITIONER', 'rose', 'Practitioner', 'Athlete-facing coach, trainer, clinician or similar practitioner without executive scale.'],
-      ['BELOW FLOOR', 'rose', 'Below Floor', 'Student, intern, coordinator, associate, analyst or other junior / non-executive role.'],
-      ['STAY AWAY', 'rose', 'Stay Away', 'Stay Away, Do NOT Solicit, or a not-genuine submission.'],
-      ['THIN / NO FIT', 'neutral', 'Thin / No Fit', 'No executive credential, thin information, or a self-serving application that does not meet the fit bar.']
+      ['WATCH CATEGORY', 'peri', 'Watch Categories', 'From the PAC Executive Circle Qualification Framework: “Wealth managers, financial advisors, insurance professionals, agents, and real estate professionals are scored like every other candidate… every candidate in these categories gets the filter-line conversation with a membership manager before approval, even if they meet an approval credential.” The table shows the specific watch category under the pill.'],
+      ['ATHLETE ROUTING', 'peri', 'Athletes and Former Athletes', 'From the Framework section “Athletes and Former Athletes”: someone who qualifies for PAC athlete membership but not the Circle “is directed to athlete membership”; someone who qualifies for both “may choose either Executive Circle or Signature membership.” The table shows the specific athlete rule under the pill. Stay Away / Do NOT Solicit is a deal-board stage and a red flag in the Framework, not a lane.']
     ],
     recs: [
       ['approve', 'approve', 'Firm Approve at 80–95% confidence when a C-suite, President, Founder & CEO, Partner/MD/GP, SVP/EVP, Executive Director, or VP/Director role is clear on the board or verified on LinkedIn, with no watch-category or unconfirmed-scale flag. Contact or LinkedIn discrepancies do not block pre-approval. AUTO appears only when all 10 Auto-Approve Ready gates pass (shadow mode).'],
@@ -601,7 +588,7 @@
       h('div', { class: 'mq' }, METHOD.questions.map(function (q, i) {
         return h('div', { class: 'mqi' }, [h('span', { class: 'mnum', text: String(i + 1) }), h('div', null, [h('b', { text: q[0] }), h('p', { text: q[1] })])]);
       })),
-      h('p', { class: 'mnote', text: 'PACExecApproval is a fit pre-approval step. It scores whether someone can create real opportunities and will give first. Already-advanced outbound / relationship records are excluded from evaluation because they have already moved forward on the Deal Board. Pre-approved applicants then go through PAC’s downstream PCFI identity check and the team background check. Contact or LinkedIn discrepancies are noted for that later step; they do not block a fit pre-approval. No background or conduct checks are part of scoring here.' })
+      h('p', { class: 'mnote', text: 'PACExecApproval is a fit pre-approval step. It scores whether someone can create real opportunities and will give first. Already-advanced outbound / relationship records are excluded from evaluation because they have already moved forward on the Deal Board. The Lane column shows only the routing categories defined in PAC’s Executive Circle Qualification Framework — Watch Categories and Athletes and Former Athletes — with the specific reason under the pill. Other rows have no lane pill. Pre-approved applicants then go through PAC’s downstream PCFI identity check and the team background check. Contact or LinkedIn discrepancies are noted for that later step; they do not block a fit pre-approval. No background or conduct checks are part of scoring here.' })
     ]));
     m.appendChild(mCard('5 weighted dimensions', [h('div', { class: 'mdims' }, METHOD.dims.map(function (d) {
       return h('div', { class: 'mdim' }, [
@@ -618,7 +605,7 @@
         return h('div', { class: 'gate pass' }, [h('span', { class: 'gi', text: '\u2713' }), h('span', null, [h('span', { class: 'gn', text: 'G' + (i + 1) + ' ' }), g])]);
       }))
     ]));
-    m.appendChild(mCard('Lane labels', [h('div', { class: 'mlanes' }, METHOD.lanes.map(function (l) {
+    m.appendChild(mCard('Framework routing categories', [h('div', { class: 'mlanes' }, METHOD.lanes.map(function (l) {
       return h('div', { class: 'mlane' }, [h('span', { class: 'pill lane ' + l[1], text: l[0] }), h('div', null, [h('b', { text: l[2] }), h('p', { text: l[3] })])]);
     }))]));
     m.appendChild(mCard('Recommendations are binary', [
