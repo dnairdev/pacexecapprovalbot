@@ -5,13 +5,11 @@ Private, read-only, password-protected dashboard for PAC Executive Circle applic
 
 ## Views
 
-| View | Source CSV | Rows |
+| View | Source CSV | Notes |
 | --- | --- | --- |
-| Unreviewed (default) | `exec_circle_revised_decisions_latest.csv`, rows at `App Submitted` | 55 |
-| All Decisions | `exec_circle_revised_decisions_latest.csv` | 247 evaluated (already-advanced relationship records excluded) |
-| Calibration Audit | `exec_circle_all_approvals_2026-12-01.csv` | 443 (historical benchmark across decided deals) |
-| Historical Applicants | `exec_circle_decisions_v8.csv` | 36 |
-| BLC Invitees | `blc_invitee_decisions_v8.csv` | 375 |
+| Unreviewed (default) | `exec_circle_revised_decisions_latest.csv`, rows still at `App Submitted` | Live review queue |
+| All Decisions | `exec_circle_revised_decisions_latest.csv` | All evaluated applicants (already-advanced relationship records excluded) |
+| Methodology | — | Scoring rules, auto-approve gate, lanes, and accuracy vs. human PAC decisions |
 
 Click any row for the detail drawer. "Export CSV" downloads the currently filtered view.
 
@@ -44,13 +42,15 @@ DASHBOARD_PASSWORD='choose-a-password' npm start   # http://localhost:3000
 Replace the CSV files in `data/` (keep file names and headers), commit, and push. Render redeploys automatically.
 
 The Unreviewed and All Decisions views read `data/exec_circle_revised_decisions_latest.csv`
-(Dec 1 rescore + Dec 2 applications + referral / LinkedIn enrichment). Already-advanced
-outbound / relationship records are excluded from evaluation. All Decisions shows Bot Decision
+(Dec 1 rescore + later applications + referral / LinkedIn enrichment). Already-advanced
+outbound / relationship records are excluded from evaluation. `exec_circle_all_approvals_2026-12-01.csv`
+is still loaded server-side to enrich those rows (email type, category, title bucket, endorsement,
+record source, and application-answer excerpt) and is not shown as its own tab. All Decisions shows Bot Decision
 and Confidence side-by-side with PAC Decision (Approved / Denied / Pending, derived from the
 current board stage), plus live Bot vs PAC agreement on decided deals. The Lane column shows
 only the routing categories defined in PAC’s Executive Circle Qualification Framework:
 `WATCH CATEGORY` and `ATHLETE ROUTING` (the Framework section “Athletes and Former Athletes”),
-with the specific reason under the pill. Other rows have no lane pill. Auto-Approve Ready
+with the specific reason in the row tooltip and the detail drawer. Other rows have no lane pill. Auto-Approve Ready
 remains an `AUTO` tag on the Bot Decision, not a lane. Stay Away / Do NOT Solicit is a
 deal-board stage and a Framework red flag, not a lane.
 

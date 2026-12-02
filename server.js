@@ -116,22 +116,6 @@ function gateBreakdown(failedList) {
   return out;
 }
 
-// Audit file lists failed gates by text ("G2 senior title; G9 thin info") for gates 2-10.
-function gatesFromText(text) {
-  const failed = [];
-  s(text)
-    .split(';')
-    .forEach((part) => {
-      const m = /^G(\d+)/.exec(part.trim());
-      if (m) failed.push(parseInt(m[1], 10));
-    });
-  const set = new Set(failed);
-  const out = [];
-  for (let i = 2; i <= GATE_COUNT; i++) out.push({ gate: i, label: GATE_LABELS[i], pass: !set.has(i) });
-  return out;
-}
-
-
 function isRelationshipLane(lane) {
   return /relationship/i.test(s(lane));
 }
@@ -207,10 +191,10 @@ function laneReason(r) {
 }
 
 function loadAll() {
+  // Loaded only to enrich Unreviewed / All Decisions (email_type, category, title_bucket,
+  // endorsed, endorsed_by, record_source, answer_excerpt). Not served as its own view.
   const auditRaw = readCsv('exec_circle_all_approvals_2026-12-01.csv');
   const revisedRaw = readCsv(REVISED_FILE);
-  const v8Raw = readCsv('exec_circle_decisions_v8.csv');
-  const blcRaw = readCsv('blc_invitee_decisions_v8.csv');
 
   const auditById = new Map(auditRaw.map((r) => [s(r.deal_id), r]));
   const revisedRawEval = revisedRaw.filter((r) => !isRelationshipLane(r.lane) && !isRelationshipLane(r.lane_original));
@@ -274,110 +258,10 @@ function loadAll() {
   });
 
   const unreviewed = revised.filter((r) => r.stage === 'App Submitted');
-  const revisedEvalById = new Map(revised.map((r) => [r.deal_id, r]));
-
-  const audit = auditRaw.map((r) => {
-    const rv = revisedEvalById.get(s(r.deal_id));
-    return {
-      id: s(r.deal_id),
-      deal_id: s(r.deal_id),
-      name: s(r.name),
-      email: s(r.email),
-      organization: s(r.organization),
-      title: s(r.title),
-      title_bucket: s(r.title_bucket),
-      stage: s(r.board_stage),
-      outcome_group: s(r.outcome_group),
-      email_type: s(r.email_type),
-      category: s(r.category),
-      endorsed: s(r.endorsed),
-      endorsed_by: s(r.endorsed_by),
-      record_source: s(r.record_source),
-      duplicate_email: s(r.duplicate_email),
-      bot_decision: s(r.bot_decision),
-      bot_confidence: num(r.bot_confidence_pct),
-      gate1: s(r.gate1_conf80),
-      v2_pass: s(r.v2_gates_2to10_pass) === 'Yes',
-      v21_pass: s(r.recommended_gates_2to10_pass) === 'Yes',
-      v2_failed: s(r.v2_gates_failed),
-      v21_failed: s(r.recommended_gates_failed),
-      v2_gates: gatesFromText(r.v2_gates_failed),
-      v21_gates: gatesFromText(r.recommended_gates_failed),
-      answer_excerpt: s(r.application_answer_excerpt),
-      // revised decision (when available) — rv is already a mapped row
-      decision: rv ? s(rv.decision) : '',
-      strength: rv ? s(rv.strength) : '',
-      confidence: rv ? rv.confidence : null,
-      auto_approve: rv ? !!rv.auto_approve : false,
-      lane: rv ? s(rv.lane) : '',
-      lane_reason: rv ? s(rv.lane_reason) : '',
-      change: rv ? s(rv.change) : '',
-      old_decision: rv ? s(rv.old_decision) : '',
-      old_strength: rv ? s(rv.old_strength) : '',
-      old_confidence: rv ? rv.old_confidence : null,
-      reason: rv ? s(rv.reason) : '',
-      gates: rv ? (rv.gates || []) : [],
-      ...(rv ? {
-        referrer: rv.referrer,
-        referral_source: rv.referral_source,
-        linkedin_url: rv.linkedin_url,
-        linkedin_title: rv.linkedin_title,
-        enrichment_status: rv.enrichment_status,
-        identity_flag: rv.identity_flag,
-        enrichment_notes: rv.enrichment_notes,
-        title_enriched: rv.title_enriched,
-        pre_decision: rv.pre_decision,
-        pre_strength: rv.pre_strength,
-        pre_confidence: rv.pre_confidence,
-        pre_lane: rv.pre_lane,
-      } : enrichmentFields({})),
-      recommendation: rv ? rv.recommendation : '',
-      pac_override: rv ? !!rv.pac_override : false,
-      override_note: rv ? rv.override_note || '' : '',
-      bot_recommendation: rv ? rv.bot_recommendation : '',
-      identify: rv ? rv.identify : null,
-    };
-  });
-
-  const mapV8 = (list, prefix) =>
-    list.map((r, i) => ({
-      id: `${prefix}-${i}`,
-      name: s(r.name),
-      email: s(r.email),
-      organization: s(r.organization),
-      title: s(r.stated_title),
-      credential: s(r.credential),
-      in_scope_group: s(r.in_scope_group),
-      watch_category: s(r.watch_category),
-      contribution: s(r.contribution),
-      influence: s(r.influence),
-      network: s(r.network),
-      business_impact: s(r.business_impact),
-      experience: s(r.experience),
-      weighted_score: num(r.weighted_score),
-      fit_signals: s(r.fit_raising_signals),
-      athlete_routing: s(r.athlete_routing),
-      framework_outcome: s(r.framework_outcome),
-      decision: s(r.final_decision),
-      strength: s(r.borderline).toLowerCase() === 'yes' ? 'Borderline' : 'Firm',
-      confidence: num(r.confidence_pct),
-      reason: s(r.rationale),
-      discovery_needs: s(r.discovery_call_needs),
-      change_from_v7: s(r.change_from_v7),
-      flipped: s(r.decision_flipped_from_v7).toLowerCase() === 'yes',
-      recommendation: (s(r.borderline).toLowerCase() === 'yes' ? 'Request more info' : s(r.final_decision)),
-      // NOTE: the red_flags column is intentionally not loaded (fit-only dashboard)
-    })).map((row) => {
-      row.identify = identifyDecision(row);
-      return row;
-    });
 
   return {
     unreviewed,
     revised,
-    audit,
-    applicants: mapV8(v8Raw, 'app'),
-    blc: mapV8(blcRaw, 'blc'),
   };
 }
 
@@ -396,33 +280,9 @@ const REVISED_COLS = [
   ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Contact Note'],
   ['enrichment_notes', 'Enrichment Notes'],
 ];
-const AUDIT_COLS = [
-  ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
-  ['title', 'Title'], ['title_bucket', 'Title Bucket'], ['stage', 'Board Stage'], ['outcome_group', 'Outcome Group'],
-  ['category', 'Category'], ['email_type', 'Email Type'], ['endorsed', 'Endorsed'], ['endorsed_by', 'Endorsed By'],
-  ['record_source', 'Record Source'], ['bot_decision', 'Bot Decision'], ['bot_confidence', 'Bot Confidence %'],
-  ['gate1', 'Gate 1 (Conf >= 80)'], ['v2_pass', 'V2 Gates 2-10 Pass'], ['v2_failed', 'V2 Gates Failed'],
-  ['v21_pass', 'V2.1 Gates 2-10 Pass'], ['v21_failed', 'V2.1 Gates Failed'],
-  ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
-  ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Contact Note'],
-  ['enrichment_notes', 'Enrichment Notes'],
-];
-const V8_COLS = [
-  ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'], ['title', 'Title'],
-  ['in_scope_group', 'In-Scope Group'], ['credential', 'Credential'], ['decision', 'Decision'], ['strength', 'Strength'],
-  ['confidence', 'Confidence %'], ['weighted_score', 'Weighted Score'], ['framework_outcome', 'Framework Outcome'],
-  ['contribution', 'Contribution'], ['influence', 'Influence'], ['network', 'Network'],
-  ['business_impact', 'Business Impact'], ['experience', 'Experience'], ['fit_signals', 'Fit-Raising Signals'],
-  ['athlete_routing', 'Athlete Routing'], ['change_from_v7', 'Change From V7'], ['flipped', 'Flipped From V7'],
-  ['reason', 'Rationale'], ['discovery_needs', 'Discovery Call Needs'],
-];
-
 const VIEWS = {
   unreviewed: { title: 'Unreviewed', rows: DATA.unreviewed, cols: REVISED_COLS, kind: 'revised', file: 'unreviewed' },
   revised: { title: 'All Decisions', rows: DATA.revised, cols: REVISED_COLS, kind: 'revised', file: 'all-decisions' },
-  audit: { title: 'Calibration Audit', rows: DATA.audit, cols: AUDIT_COLS, kind: 'audit', file: 'calibration-audit' },
-  applicants: { title: 'Historical Applicants', rows: DATA.applicants, cols: V8_COLS, kind: 'v8', file: 'historical-applicants' },
-  blc: { title: 'BLC Invitees', rows: DATA.blc, cols: V8_COLS, kind: 'v8', file: 'blc-invitees' },
 };
 
 const LANES = [
@@ -451,7 +311,7 @@ function applyFilters(viewKey, query) {
       if (rec !== f('decision')) return false;
     }
     const en = f('enrich');
-    if (en && view.kind !== 'v8') {
+    if (en) {
       if (en === 'has_ref' && !r.referrer) return false;
       if (en === 'missing_ref' && r.referrer) return false;
       if (en === 'flagged' && !r.identity_flag) return false;
@@ -467,17 +327,6 @@ function applyFilters(viewKey, query) {
       else if (ch === '__flipped') { if (!r.flipped) return false; }
       else if (ch && r.change !== ch) return false;
       if (f('stage') && r.stage !== f('stage')) return false;
-    } else if (view.kind === 'audit') {
-      if (f('outcome_group') && r.outcome_group !== f('outcome_group')) return false;
-      if (f('stage') && r.stage !== f('stage')) return false;
-      if (f('v2') && (r.v2_pass ? 'pass' : 'fail') !== f('v2')) return false;
-      if (f('v21') && (r.v21_pass ? 'pass' : 'fail') !== f('v21')) return false;
-      if (f('bot') && r.bot_decision !== f('bot')) return false;
-    } else if (view.kind === 'v8') {
-      const fl = f('flipped');
-      if (fl === 'yes' && !r.flipped) return false;
-      if (fl === 'no' && r.flipped) return false;
-      if (f('scope') && r.in_scope_group !== f('scope')) return false;
     }
     return true;
   });
@@ -485,45 +334,6 @@ function applyFilters(viewKey, query) {
 
 function pct(n, d) {
   return d ? Math.round((1000 * n) / d) / 10 : null;
-}
-
-function auditSummary(rows) {
-  const by = {};
-  for (const r of rows) by[r.outcome_group] = (by[r.outcome_group] || 0) + 1;
-  const isG = (r, p) => r.outcome_group.startsWith(p);
-  const organic = rows.filter((r) => isG(r, 'Approved - organic'));
-  const early = rows.filter((r) => isG(r, 'Approved - early'));
-  const comped = rows.filter((r) => isG(r, 'Approved - comped'));
-  const denied = rows.filter((r) => isG(r, 'Denied'));
-  const unrev = rows.filter((r) => isG(r, 'Unreviewed'));
-  const positives = organic.concat(early); // all non-comped approvals
-  const gate = (key) => {
-    const tp = positives.filter((r) => r[key]).length;
-    const fp = denied.filter((r) => r[key]).length;
-    const compedPass = comped.filter((r) => r[key]).length;
-    return {
-      true_positives: tp,
-      false_positives: fp,
-      positives: positives.length,
-      recall_pct: pct(tp, positives.length),
-      precision_pct: pct(tp, tp + fp),
-      comped_pass: compedPass,
-      unreviewed_pass: unrev.filter((r) => r[key]).length,
-      total_pass: rows.filter((r) => r[key]).length,
-    };
-  };
-  return {
-    total: rows.length,
-    decided: rows.length - unrev.length,
-    unreviewed: unrev.length,
-    by_outcome: by,
-    organic: organic.length,
-    early: early.length,
-    comped: comped.length,
-    denied: denied.length,
-    v2: gate('v2_pass'),
-    v21: gate('v21_pass'),
-  };
 }
 
 function enrichSummary(rows) {
@@ -559,11 +369,6 @@ function summarize(viewKey) {
       pac_approved: decided.filter((r) => r.pac_decision === 'Approved').length,
       pac_denied: decided.filter((r) => r.pac_decision === 'Denied').length,
     };
-  } else if (view.kind === 'audit') {
-    base.audit = auditSummary(rows);
-  } else {
-    base.borderline = rows.filter((r) => r.strength === 'Borderline').length;
-    base.flipped = rows.filter((r) => r.flipped).length;
   }
   return base;
 }
@@ -571,21 +376,11 @@ function summarize(viewKey) {
 function facetsFor(viewKey) {
   const view = VIEWS[viewKey];
   const rows = view.rows;
-  if (view.kind === 'revised') {
-    return {
-      lanes: LANES.filter((l) => rows.some((r) => r.lane === l)),
-      changes: distinct(rows, 'change'),
-      stages: distinct(rows, 'stage'),
-    };
-  }
-  if (view.kind === 'audit') {
-    return {
-      outcome_groups: distinct(rows, 'outcome_group'),
-      stages: distinct(rows, 'stage'),
-      bot: distinct(rows, 'bot_decision'),
-    };
-  }
-  return { scopes: distinct(rows, 'in_scope_group') };
+  return {
+    lanes: LANES.filter((l) => rows.some((r) => r.lane === l)),
+    changes: distinct(rows, 'change'),
+    stages: distinct(rows, 'stage'),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -852,6 +647,5 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
 
 app.listen(PORT, () => {
   console.log(`PACExecApproval listening on port ${PORT} (${IS_PROD ? 'production' : 'development'}); ` +
-    `rows: unreviewed=${DATA.unreviewed.length} revised=${DATA.revised.length} audit=${DATA.audit.length} ` +
-    `applicants=${DATA.applicants.length} blc=${DATA.blc.length}`);
+    `rows: unreviewed=${DATA.unreviewed.length} revised=${DATA.revised.length}`);
 });
