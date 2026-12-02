@@ -1,7 +1,7 @@
 # PACExecApproval
 
 Private, read-only, password-protected dashboard for PAC Executive Circle applicant decisions
-(fit-only: no background-check or red-flag data). Node 20 + Express, plain HTML/CSS/JS, no build step.
+(fit pre-approval only: no background-check or red-flag data; PAC’s PCFI identity check and team background check run after a pre-approval). Node 20 + Express, plain HTML/CSS/JS, no build step.
 
 ## Views
 
@@ -53,8 +53,8 @@ The Unreviewed and All Decisions views read `data/exec_circle_revised_decisions_
 | `referral_source` | Where each referral came from, e.g. `Deal: endorsed_by`, `Contact: referral_name`, `Origin: Chip Chat Intro` |
 | `linkedin_url` | LinkedIn profile from the Deal Board contact or public web search |
 | `linkedin_title` | Current role from public LinkedIn / web search (fit-only: role and scale) |
-| `enrichment_status` | `Verified Match`, `Title Updated`, `Identity Mismatch`, `Not Found`, or `Board Only` |
-| `identity_flag` | e.g. `Multiple conflicting contacts`, `Email domain disagrees with LinkedIn URL` |
+| `enrichment_status` | `Verified Match`, `Title Updated`, `Not Found`, or `Board Only` |
+| `identity_flag` | Lightweight contact note (e.g. two contacts on a deal, or an email domain that differs from a LinkedIn employer). Informational only — PCFI verifies identity downstream, so this never blocks a fit pre-approval. |
 | `enrichment_notes` | One-line summary of what the referral fields and web search found |
 
 The **Methodology** tab documents the fit-only scoring rules, the 10-point Auto-Approve Ready gate, the operational

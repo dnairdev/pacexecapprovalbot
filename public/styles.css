@@ -131,6 +131,8 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .mp.idf { color: #fbbf24; background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .45); }
 .warnbox { background: rgba(245, 158, 11, .08); border: 1px solid rgba(245, 158, 11, .45); color: #fcd34d; border-radius: 8px; padding: 10px 13px; font-size: 13px; line-height: 1.5; margin-bottom: 12px; }
 .warnbox b { color: #fbbf24; }
+.notebox { background: var(--surface-2, #1a1a1d); border: 1px solid var(--border, #2a2a2e); color: var(--muted, #a1a1aa); border-radius: 8px; padding: 10px 13px; font-size: 13px; line-height: 1.5; margin-bottom: 12px; }
+.notebox b { color: var(--muted, #a1a1aa); font-weight: 600; }
 .extlink { color: var(--orange); word-break: break-all; }
 .extlink:hover { text-decoration: underline; }
 

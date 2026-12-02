@@ -282,7 +282,7 @@ const REVISED_COLS = [
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
-  ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Identity Flag'],
+  ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Contact Note'],
   ['enrichment_notes', 'Enrichment Notes'],
 ];
 const AUDIT_COLS = [
@@ -293,7 +293,7 @@ const AUDIT_COLS = [
   ['gate1', 'Gate 1 (Conf >= 80)'], ['v2_pass', 'V2 Gates 2-10 Pass'], ['v2_failed', 'V2 Gates Failed'],
   ['v21_pass', 'V2.1 Gates 2-10 Pass'], ['v21_failed', 'V2.1 Gates Failed'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
-  ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Identity Flag'],
+  ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Contact Note'],
   ['enrichment_notes', 'Enrichment Notes'],
 ];
 const V8_COLS = [

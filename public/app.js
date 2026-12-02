@@ -77,7 +77,6 @@
     }
     var tags = [];
     if (r.referrer) tags.push(h('span', { class: 'mp ref', title: 'Referrer / endorser: ' + r.referrer + (r.referral_source ? ' (' + r.referral_source + ')' : ''), text: 'Ref: ' + r.referrer }));
-    if (r.identity_flag) tags.push(h('span', { class: 'mp idf', title: r.identity_flag, text: 'Identity Check' }));
     if (tags.length) kids.push(h('div', { class: 'tags' }, tags));
     return h('div', { class: 'who' }, kids);
   }
@@ -243,7 +242,7 @@
       if (name === 'scope') node = sel('scope', 'All scope groups', opts(fx.scopes), v);
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
-        { value: 'flagged', text: 'Identity Flagged' }, { value: 'title_enriched', text: 'Title Enriched' }
+        { value: 'flagged', text: 'Contact Note' }, { value: 'title_enriched', text: 'Title Enriched' }
       ], v);
       if (node) tb.appendChild(node);
     });
@@ -296,7 +295,7 @@
       box.appendChild(h('span', null, [h('b', { text: String(e.has_referrer) }), ' with referrer']));
       box.appendChild(h('span', null, [h('b', { text: String(e.web_enriched) }), ' web-enriched']));
       box.appendChild(h('span', null, [h('b', { text: String(e.title_enriched) }), ' title enriched']));
-      box.appendChild(h('span', null, [h('b', { text: String(e.identity_flagged) }), ' identity flagged']));
+      box.appendChild(h('span', null, [h('b', { text: String(e.identity_flagged) }), ' with a contact note']));
       return;
     }
     if (!cfg().calib) { box.classList.add('hidden'); return; }
@@ -370,13 +369,13 @@
     return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer nofollow', class: 'extlink', text: url.replace(/^https:\/\/(www\.)?/i, '') + ' ↗' });
   }
   function statusChip(st) {
-    var cls = st === 'Identity Mismatch' ? 'amber' : (st === 'Title Updated' || st === 'Verified Match') ? 'green' : '';
+    var cls = (st === 'Title Updated' || st === 'Verified Match') ? 'green' : '';
     return h('span', { class: 'chip ' + cls, text: st || 'Board Only' });
   }
   function enrichSec(r) {
     var kids = [];
     if (r.identity_flag) {
-      kids.push(h('div', { class: 'warnbox' }, [h('b', { text: 'Identity Check · ' }), r.identity_flag]));
+      kids.push(h('div', { class: 'notebox' }, [h('b', { text: 'Contact note · ' }), r.identity_flag]));
     }
     kids.push(kv([
       ['Referrer / Endorser', r.referrer ? h('span', { class: 'mp ref', text: r.referrer }) : 'None on Deal Board'],
@@ -512,14 +511,14 @@
       ['Outreach & relationship records', 'Never auto-deny outreach or relationship records in outbound / advanced stages.'],
       ['Full referral & endorsement reading', 'Read endorsed_by, referral_name, exec_circle_origin and endorsement_code_issued across the deal and all associated contacts. Warm intros from PAC leaders make Network Strong.'],
       ['Stay-away list', 'Anyone in Stay Away or Do NOT Solicit is declined.'],
-      ['Fit-only LinkedIn / web enrichment & identity checks', 'Enrich blank, stale or below-floor titles from LinkedIn / web strictly for role and scale. Never use post-decision notes as fit evidence. Flag Identity Mismatch when contacts conflict or the email domain disagrees with the LinkedIn URL.']
+      ['Fit-only LinkedIn / web enrichment & contact notes', 'Enrich blank, stale or below-floor titles from LinkedIn / web strictly for role and scale. Never use post-decision notes as fit evidence. Contact or LinkedIn discrepancies are logged as lightweight informational notes in the detail drawer; they do not block a fit pre-approval, because PAC’s PCFI identity check verifies identity downstream.']
     ],
     gate: ['Confidence at least 80%', 'Senior title (C-suite, President, Partner / MD, SVP+)', 'Named organization + company email domain',
       'Not a watch category (wealth, insurance, agency, real estate, lending)', 'Not a practitioner / consultant selling to athletes',
       'Athlete signal handled (routed to athlete review first)', 'Not selling / self-serving intent', 'Established / confirmed scale',
       'Sufficient information on the record', 'Not stay-away, do-not-solicit or a duplicate'],
     lanes: [
-      ['AUTO-APPROVE', 'emerald', 'Auto-Approve Ready (Shadow Mode)', 'Passes all 10 gate checks. Shown as a recommendation only; PAC still confirms, and the team background check stays in place.'],
+      ['AUTO-APPROVE', 'emerald', 'Auto-Approve Ready (Shadow Mode)', 'Passes all 10 gate checks. Shown as a recommendation only; PAC still confirms. Pre-approved applicants then go through PAC’s PCFI identity check and the team background check.'],
       ['HUMAN REVIEW', 'peri', 'Human Review', 'Firm Approve or Firm Deny calls that still need a reviewer because a gate is open (for example a personal email).'],
       ['WATCH CATEGORY', 'peri', 'Watch Category', 'Wealth, insurance, agency, lending, real estate and athlete-services roles; filter-line call required.'],
       ['ATHLETE ROUTING', 'peri', 'Athlete Routing', 'Current / former pros, Olympians and national-team athletes go to Athlete / Signature review first.'],
@@ -527,9 +526,9 @@
       ['SUGGESTED DENY', 'neutral', 'Suggested Deny', 'Below the fit bar on the record; a human makes the final call.']
     ],
     recs: [
-      ['approve', 'approve', 'Firm Approve at 80–95% confidence when a C-suite, President, Founder & CEO, Partner/MD/GP, SVP/EVP, Executive Director, or VP/Director role is clear on the board or verified on LinkedIn, with no watch-category, identity, or scale flag. AUTO appears only when all 10 Auto-Approve Ready gates pass (shadow mode).'],
+      ['approve', 'approve', 'Firm Approve at 80–95% confidence when a C-suite, President, Founder & CEO, Partner/MD/GP, SVP/EVP, Executive Director, or VP/Director role is clear on the board or verified on LinkedIn, with no watch-category or unconfirmed-scale flag. Contact or LinkedIn discrepancies do not block pre-approval. AUTO appears only when all 10 Auto-Approve Ready gates pass (shadow mode).'],
       ['deny', 'deny', 'Firm Deny at 80–95% confidence for Stay Away / Do NOT Solicit, students, athlete-facing practitioners without senior scale, junior or non-executive roles with no referral, and one-word or self-serving answers with no executive profile.'],
-      ['request more_info', 'info', 'Reserved for genuinely on-the-fence cases: watch categories with real seniority, solo or small founders with unconfirmed scale, athlete-routing, identity checks, and thin relationship-sourced records already in outbound or advanced stages.']
+      ['request more_info', 'info', 'Reserved for genuinely on-the-fence fit cases: watch categories with real seniority, solo or small founders with unconfirmed scale, athlete-routing, and thin relationship-sourced records already in outbound or advanced stages.']
     ],
     accuracy: [
       ['Old rules', '75.8%', '160 / 211 human decisions matched', ''],
@@ -547,7 +546,7 @@
       h('div', { class: 'mq' }, METHOD.questions.map(function (q, i) {
         return h('div', { class: 'mqi' }, [h('span', { class: 'mnum', text: String(i + 1) }), h('div', null, [h('b', { text: q[0] }), h('p', { text: q[1] })])]);
       })),
-      h('p', { class: 'mnote', text: 'Fit only: no background or conduct checks are part of scoring. PAC\u2019s team background check stays in place after any auto-approval.' })
+      h('p', { class: 'mnote', text: 'PACExecApproval is a fit pre-approval step. It scores whether someone can create real opportunities and will give first. Pre-approved applicants then go through PAC’s downstream PCFI identity check and the team background check. Contact or LinkedIn discrepancies are noted for that later step; they do not block a fit pre-approval. No background or conduct checks are part of scoring here.' })
     ]));
     m.appendChild(mCard('5 weighted dimensions', [h('div', { class: 'mdims' }, METHOD.dims.map(function (d) {
       return h('div', { class: 'mdim' }, [
