@@ -72,6 +72,8 @@ Enrichment columns:
 
 PAC overrides: when a `request more_info` hold is later Approved by the PAC team on the deal board, the table shows `approve` with a `PAC OVERRIDE` tag and the drawer preserves the original hold rationale. Stages in the CSV are refreshed from the deal board (read-only).
 
+Endorsed → Qualified Lead: anyone with a named endorser (endorsed_by, referral_name, exec_circle_origin, the endorsement question, or a submitted endorsement code — not the member's own issued code) is set to `approve` (firm) and goes straight to Qualified Lead, overriding fit scoring and any hold or deny. Only Stay Away / Do NOT Solicit overrides an endorsement. The CSV keeps the original call in `pre_endorsement_decision`, `pre_endorsement_strength`, `pre_endorsement_confidence_pct` and `pre_endorsement_reason`, with `endorsed_override`, `endorser` and `endorsement_note`. The table shows an `ENDORSED` tag and the drawer preserves the original fit rationale.
+
 The **Methodology** tab documents the fit-only scoring rules, the 10-point Auto-Approve Ready gate, the operational
 lanes, and accuracy against human PAC decisions.
 

@@ -92,7 +92,8 @@
   function recCell(r) {
     var rec = recKind(r);
     var kids = [decisionPill(rec)];
-    if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
+    if (r.endorsed_override && rec === 'Approved') kids.push(h('span', { class: 'auto endorsed', title: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead', text: 'ENDORSED' }));
+    else if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
     else if (r.pac_override && rec === 'Approved') kids.push(h('span', { class: 'auto override', title: 'Approved by the PAC team on the deal board — overrides the initial request more_info hold', text: 'PAC OVERRIDE' }));
     return h('div', { class: 'recwrap' }, kids);
   }
@@ -227,6 +228,7 @@
       if (name === 'match') node = sel('match', 'Bot vs PAC: any', [{ value: 'Match', text: 'Match' }, { value: 'Diff', text: 'Diff' }], v);
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
+        { value: 'endorsed', text: 'Endorsed → Qualified Lead' },
         { value: 'flagged', text: 'Contact Note' }, { value: 'title_enriched', text: 'Title Enriched' }
       ], v);
       if (node) tb.appendChild(node);
@@ -273,6 +275,9 @@
         var pct = ag.pct == null ? '—' : ag.pct + '%';
         box.appendChild(h('span', { class: 'lead', text: 'Bot vs PAC agreement: ' + ag.matched + '/' + ag.decided + ' (' + pct + ') on decided deals' }));
         box.appendChild(h('span', null, [h('b', { text: String(ag.overrides || 0) }), ' PAC overrides (held, then approved by the PAC team)']));
+      }
+      if (d.summary.agreement && d.summary.agreement.endorsed) {
+        box.appendChild(h('span', null, [h('b', { text: String(d.summary.agreement.endorsed) }), ' endorsed → Qualified Lead']));
       }
       if (d.summary.enrichment) {
         var e = d.summary.enrichment;
@@ -326,7 +331,8 @@
     return h('div', { class: 'box' }, [
       h('div', { class: 't', text: title }),
       h('div', null, [decisionPill(rec),
-        r.auto_approve && rec === 'Approved' ? h('span', { class: 'auto', text: 'AUTO' }) : null,
+        r.endorsed_override && rec === 'Approved' ? h('span', { class: 'auto endorsed', title: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead', text: 'ENDORSED → QUALIFIED LEAD' }) : null,
+        r.auto_approve && rec === 'Approved' && !r.endorsed_override ? h('span', { class: 'auto', text: 'AUTO' }) : null,
         r.pac_override && rec === 'Approved' ? h('span', { class: 'auto override', text: 'PAC OVERRIDE' }) : null].filter(Boolean)),
       h('div', { class: 'cf' }, [r.confidence === null || r.confidence === undefined ? '—' : r.confidence + '%', h('small', { text: ' confidence' })])
     ]);
@@ -375,6 +381,19 @@
     if (r.enrichment_notes) kids.push(h('div', { class: 'reason-box', style: 'margin-top:12px', text: r.enrichment_notes }));
     return sec('Enrichment & Referral', h('div', null, kids));
   }
+  function endorsedSec(r) {
+    if (!r.endorsed_override) return null;
+    var fit = r.bot_recommendation === 'Approved' ? 'approve' : r.bot_recommendation === 'Denied' ? 'deny' : 'request more_info';
+    var fitConf = r.fit_confidence === null || r.fit_confidence === undefined ? '' : ' at ' + r.fit_confidence + '%';
+    var kids = [
+      h('b', { text: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead.' }),
+      h('span', { text: ' An endorsement overrides fit scoring and any hold. Original fit call: ' }),
+      h('code', { text: fit + (r.fit_strength ? ' (' + r.fit_strength.toLowerCase() + ')' : '') + fitConf }),
+      h('span', { text: '. The original fit rationale is preserved below.' + (r.stage ? ' Current board stage: ' + r.stage + '.' : '') })
+    ];
+    if (r.endorsement_note) kids.push(h('div', { class: 'muted', style: 'margin-top:8px;font-size:12.5px', text: 'Context · ' + r.endorsement_note }));
+    return sec('Endorsed → Qualified Lead', h('div', { class: 'override-note' }, kids));
+  }
   function overrideSec(r) {
     if (!r.pac_override) return null;
     var stage = r.stage ? ' Current board stage: ' + r.stage + '.' : '';
@@ -422,6 +441,8 @@
       ].filter(Boolean)));
     }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
+    var enSec = endorsedSec(r);
+    if (enSec) kids.push(enSec);
     var ovSec = overrideSec(r);
     if (ovSec) kids.push(ovSec);
     var idSec = identifySec(r);
@@ -491,7 +512,8 @@
       ['Contribution', 'A missing answer is neutral (settle it on the call), but one-word or self-serving answers ("networking", "exposure") are weak intent.'],
       ['Athlete routing first', 'Current / former pro, Olympian or national-team athletes route to Athlete / Signature review first. Amateur sport (e.g. inter-county GAA) does not.'],
       ['Already-advanced relationship records', 'Outbound / relationship records that have already advanced on the Deal Board are excluded from evaluation. They are not rescored in Unreviewed or All Decisions.'],
-      ['Full referral & endorsement reading', 'Read endorsed_by, referral_name, exec_circle_origin and endorsement_code_issued across the deal and all associated contacts. Warm intros from PAC leaders make Network Strong.'],
+      ['Full referral & endorsement reading', 'Read endorsed_by, referral_name, exec_circle_origin, the endorsement question and endorsement_code_submitted across the deal and all associated contacts. endorsement_code_issued is the member’s own code and does not count as an endorsement.'],
+      ['Endorsed → Qualified Lead', 'Anyone with a named endorser goes straight to Qualified Lead: approve (firm), overriding fit scoring and any request more_info or deny, including Watch Category and Athlete Routing holds. The lane pill stays, a code/name mismatch is shown as context, and the original fit rationale is kept in the drawer. Only Stay Away / Do NOT Solicit overrides an endorsement.'],
       ['Stay-away list', 'Anyone in Stay Away or Do NOT Solicit is declined.'],
       ['Fit-only LinkedIn / web enrichment & contact notes', 'Enrich blank, stale or below-floor titles from LinkedIn / web strictly for role and scale. Never use post-decision notes as fit evidence. Contact or LinkedIn discrepancies are logged as lightweight informational notes in the detail drawer; they do not block a fit pre-approval, because PAC’s PCFI identity check verifies identity downstream.']
     ],
@@ -545,7 +567,7 @@
       return h('div', { class: 'mlane' }, [h('span', { class: 'pill lane ' + l[1], text: l[0] }), h('div', null, [h('b', { text: l[2] }), h('p', { text: l[3] })])]);
     }))]));
     m.appendChild(mCard('Recommendations are binary', [
-      h('p', { class: 'mnote', style: 'margin-top:0', text: 'The table shows one crisp recommendation: approve, deny, or request more_info. request more_info is reserved for genuinely ambiguous cases — not for clear approvals or clear denials. When the PAC team approves a held applicant on the deal board, the dashboard shows the PAC override as approve (PAC OVERRIDE) and keeps the original hold rationale in the drawer.' }),
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'The table shows one crisp recommendation: approve, deny, or request more_info. request more_info is reserved for genuinely ambiguous cases — not for clear approvals or clear denials. When the PAC team approves a held applicant on the deal board, the dashboard shows the PAC override as approve (PAC OVERRIDE) and keeps the original hold rationale in the drawer. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
       h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {
         return h('div', { class: 'mlane' }, [
           h('span', { class: 'pill rec ' + l[1], text: l[0] }),

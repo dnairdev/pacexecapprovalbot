@@ -242,6 +242,27 @@ function loadAll() {
     row.lane = displayLane(row);
     row.lane_reason = laneReason(row);
     row.pac_decision = s(r.pac_decision) || pacDecision(row.stage);
+    // Endorsement rule: a named endorser sends the applicant straight to Qualified Lead (Approve, firm).
+    // The CSV holds the flipped call; the pre_endorsement_* columns keep the original fit call.
+    row.endorsed_override = s(r.endorsed_override) === 'Yes';
+    if (row.endorsed_override) {
+      row.endorser = s(r.endorser);
+      row.endorsement_note = s(r.endorsement_note);
+      row.fit_decision = s(r.pre_endorsement_decision) || row.decision;
+      row.fit_strength = s(r.pre_endorsement_strength) || row.strength;
+      row.fit_confidence = num(r.pre_endorsement_confidence_pct);
+      row.fit_reason = s(r.pre_endorsement_reason);
+      row.fit_recommendation = recOf(row.fit_decision, row.fit_strength);
+      row.recommendation = 'Approved';
+      row.override_note = `Endorsed by ${row.endorser} — goes straight to Qualified Lead.`;
+      const fitRow = { ...row, decision: row.fit_decision, strength: row.fit_strength, reason: row.fit_reason || row.reason, recommendation: row.fit_recommendation };
+      const ident = identifyDecision(fitRow);
+      row.identify = ident ? { ...ident, heading: `Original fit rationale — ${row.fit_recommendation === 'Approved' ? 'approve' : row.fit_recommendation === 'Denied' ? 'deny' : 'request more info'}${row.fit_strength ? ` (${row.fit_strength.toLowerCase()})` : ''}` } : null;
+      row.bot_recommendation = row.fit_recommendation;
+      row.pac_override = false;
+      row.pac_match = pacMatch(row.recommendation, row.pac_decision);
+      return row;
+    }
     // Keep the bot's original hold rationale; build it before any PAC override changes the recommendation.
     row.identify = identifyDecision(row);
     row.bot_recommendation = row.recommendation;
@@ -273,7 +294,7 @@ const DATA = loadAll();
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
-  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['strength', 'Strength'], ['confidence', 'Confidence %'],
+  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
@@ -317,6 +338,7 @@ function applyFilters(viewKey, query) {
       if (en === 'flagged' && !r.identity_flag) return false;
       if (en === 'title_enriched' && !r.title_enriched) return false;
       if (en === 'enrich_changed' && !r.enrichment_changed) return false;
+      if (en === 'endorsed' && !r.endorsed_override) return false;
     }
     if (f('strength') && r.strength !== f('strength')) return false;
     if (view.kind === 'revised') {
@@ -366,6 +388,7 @@ function summarize(viewKey) {
       decided: decided.length,
       pct: pct(matched.length, decided.length),
       overrides: rows.filter((r) => r.pac_override).length,
+      endorsed: rows.filter((r) => r.endorsed_override).length,
       pac_approved: decided.filter((r) => r.pac_decision === 'Approved').length,
       pac_denied: decided.filter((r) => r.pac_decision === 'Denied').length,
     };
