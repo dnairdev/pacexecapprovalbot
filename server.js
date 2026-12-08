@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { parse } = require('csv-parse/sync');
-const { identifyDecision } = require('./identify');
+const { identifyDecision, watchFilterLine, watchTooltip } = require('./identify');
 
 // ---------------------------------------------------------------------------
 // Configuration (fail closed)
@@ -293,6 +293,19 @@ function loadAll() {
     row.pac_match = pacMatch(row.recommendation, row.pac_decision);
     return row;
   });
+
+  // Watch Category: never auto-approved; filter-line call before approval. The approve/deny call stands on fit.
+  for (const row of revised) {
+    if (row.lane !== 'WATCH CATEGORY') continue;
+    row.watch = watchFilterLine(row, { endorsed: row.endorsed_override });
+    row.lane_tooltip = watchTooltip(row);
+    if (row.watch && row.watch.category !== 'Watch Category') {
+      const label = row.watch.category.replace(/^Watch Category — /, '');
+      row.lane_reason = `${label.charAt(0).toUpperCase()}${label.slice(1)} — filter-line call before approval`;
+    } else {
+      row.lane_reason = 'Watch category — filter-line call before approval';
+    }
+  }
 
   const unreviewed = revised.filter((r) => r.stage === 'App Submitted');
 

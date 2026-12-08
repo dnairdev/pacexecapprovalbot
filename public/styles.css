@@ -328,3 +328,12 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .override-note { background: #111113; border: 1px solid rgba(34, 197, 94, .35); border-radius: 10px; padding: 12px 15px; font-size: 13.5px; line-height: 1.55; color: #a1a1aa; }
 .override-note b { color: #86efac; font-weight: 600; }
 .override-note code { background: #1a1a1d; color: #fde047; border-radius: 4px; padding: 0 5px; font-size: 12.5px; }
+
+.watch-note { border: 1px solid #3f3f46; border-left: 3px solid #818cf8; border-radius: 10px; padding: 14px 16px; background: rgba(129,140,248,.06); }
+.watch-note .watch-outcome { font-weight: 700; font-size: 13.5px; margin-bottom: 8px; }
+.watch-note .watch-outcome.approve { color: #4ade80; }
+.watch-note .watch-outcome.deny { color: #f87171; }
+.watch-note .why { margin: 0 0 8px; line-height: 1.5; }
+.watch-note .watch-sub { margin-top: 10px; }
+.watch-note ul { margin: 0 0 8px; padding-left: 18px; line-height: 1.5; }
+.watch-note .watch-rule { font-size: 12px; margin-top: 6px; }

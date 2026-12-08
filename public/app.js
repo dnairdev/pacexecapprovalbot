@@ -118,7 +118,7 @@
     ]);
   }
   function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
-  function laneCell(r) { return lanePill(r.lane, r.lane_reason); }
+  function laneCell(r) { return lanePill(r.lane, r.lane_tooltip || r.lane_reason); }
 
   var queueCols = [
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
@@ -401,6 +401,18 @@
       h('span', { text: stage + ' The bot’s original rationale is preserved below.' })
     ]));
   }
+  function watchSec(r) {
+    var w = r.watch;
+    if (!w) return null;
+    var cls = /^Approve|^Endorsed/.test(w.outcome) ? 'approve' : 'deny';
+    return sec(w.title, h('div', { class: 'watch-note' }, [
+      h('div', { class: 'watch-outcome ' + cls, text: w.outcome }),
+      h('p', { class: 'why' }, [h('b', { text: w.category + ' · ' }), w.why]),
+      h('p', { class: 'why watch-sub' }, [h('b', { text: 'Confirm on the filter-line call' })]),
+      h('ul', null, w.points.map(function (pt) { return h('li', { text: pt }); })),
+      h('div', { class: 'muted watch-rule', text: 'Not request more info and not a deny — the approve or deny call stands on fit. Watch-category applicants are never auto-approved.' })
+    ]));
+  }
   function identifySec(r) {
     var id = r.identify;
     if (!id || !id.points || !id.points.length) return null;
@@ -426,7 +438,7 @@
         h('div', { class: 't', text: 'PAC Decision' }),
         h('div', null, [pacCell(r)]),
         h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
-          lanePill(r.lane, r.lane_reason),
+          lanePill(r.lane, r.lane_tooltip || r.lane_reason),
           r.pac_match ? h('span', { class: 'chip ' + (r.pac_match === 'Match' ? 'green' : 'red'), style: 'margin-left:8px', text: r.pac_match }) : null
         ].filter(Boolean)),
         r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null
@@ -434,7 +446,7 @@
     } else {
       decisionKids.push(h('div', { class: 'box' }, [
         h('div', { class: 't', text: 'Lane' }),
-        h('div', null, [lanePill(r.lane, r.lane_reason)]),
+        h('div', null, [lanePill(r.lane, r.lane_tooltip || r.lane_reason)]),
         r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null,
         h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
           boolPill(r.auto_approve, 'Auto-Approve Ready', 'Not auto-approve ready')
@@ -446,6 +458,8 @@
     if (enSec) kids.push(enSec);
     var ovSec = overrideSec(r);
     if (ovSec) kids.push(ovSec);
+    var wSec = watchSec(r);
+    if (wSec) kids.push(wSec);
     var idSec = identifySec(r);
     if (idSec) kids.push(idSec);
     kids.push(enrichSec(r));
@@ -567,6 +581,17 @@
     m.appendChild(mCard('Framework routing categories', [h('div', { class: 'mlanes' }, METHOD.lanes.map(function (l) {
       return h('div', { class: 'mlane' }, [h('span', { class: 'pill lane ' + l[1], text: l[0] }), h('div', null, [h('b', { text: l[2] }), h('p', { text: l[3] })])]);
     }))]));
+    m.appendChild(mCard('Watch Category — filter-line call before approval', [
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Wealth managers, financial advisors, insurance professionals, agents and athlete representation, real estate, lending and investment-product professionals are scored on fit like everyone else, but they are never auto-approved and always get a filter-line call with a membership manager before approval. This is not request more info and it is not a deny: the approve or deny call stands on fit. Approve rows read “Approve on fit → filter-line call before admission”; deny rows read “Deny on fit (filter-line call only if PAC wants to reconsider)”.' }),
+      h('ol', { class: 'mrules' }, [
+        'They understand the Circle is a community where members deliver for athletes.',
+        'They can name 12-month commitments that aren’t sales of their own services (mentoring, intros, hiring, hosting).',
+        'They accept the social contract: privacy, and no soliciting PAC athletes as clients.',
+        'They understand business may follow but isn’t the purpose.',
+        'Agents and representation: certification status (e.g. NFLPA or state NIL registration).'
+      ].map(function (x) { return h('li', { text: x }); })),
+      h('p', { class: 'mnote', text: 'The drawer adds applicant-specific items where the record supports them, such as company scale, seniority, or a personal email with the title taken from the application answer.' })
+    ], 'wide'));
     m.appendChild(mCard('Recommendations are binary', [
       h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary recommendation: approve or deny. There is no request more_info outcome. Borderline is a confidence tag (BORDERLINE) on close calls, not a separate decision; a blank title caps confidence at 55% Borderline but still picks a lean. When the bot leaned deny on a borderline case and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
       h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {

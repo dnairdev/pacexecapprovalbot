@@ -44,20 +44,84 @@ function rolePhrase(r) {
 }
 
 function watchKind(r) {
-  const blob = `${s(r.lane_reason)} ${s(r.reason)} ${s(r.title)} ${s(r.linkedin_title)} ${s(r.organization)} ${s(r.category)} ${s(r.watch_category)}`;
-  if (/real estate|realtor|mortgage/i.test(blob)) {
+  const blob = `${s(r.lane_reason)} ${s(r.reason)} ${s(r.title)} ${s(r.linkedin_title)} ${s(r.organization)} ${s(r.category)} ${s(r.watch_category)} ${s(r.enrichment_notes)} ${s(r.email)}`;
+  if (/\bagent\b|agency|athlete management|player management|athlete NIL|representation|\bNIL\b/i.test(blob)) {
+    return { noun: 'athlete-representation services', label: 'agent / athlete representation', agent: true };
+  }
+  if (/lending|lender|mortgage|loan officer/i.test(blob)) {
+    return { noun: 'lending services', label: 'lending professional' };
+  }
+  if (/real estate|realtor|realty/i.test(blob)) {
     return { noun: 'real estate services', label: 'real estate professional' };
   }
   if (/insurance/i.test(blob)) {
     return { noun: 'insurance services', label: 'insurance professional' };
   }
-  if (/wealth|financial advisor|financial adviser|financial consult/i.test(blob)) {
+  if (/wealth|financial advisor|financial adviser|financial consult|financial planner|financial (group|education|services)|morgan ?stanley|merrill|edward ?jones|wfafinet|ameriprise|northwestern ?mutual/i.test(blob)) {
     return { noun: 'wealth management or financial advisory services', label: 'wealth manager / financial advisor' };
   }
-  if (/\bagent\b|agency|athlete management|player management|athlete NIL/i.test(blob)) {
-    return { noun: 'athlete-representation services', label: 'agent / athlete-management professional', agent: true };
+  if (/investment product|annuit|private placement|fund sales/i.test(blob)) {
+    return { noun: 'investment products', label: 'investment-products professional' };
+  }
+  if (/sports management/i.test(blob)) {
+    return { noun: 'athlete-representation services', label: 'agent / athlete representation', agent: true };
   }
   return { noun: 'professional services', label: '', generic: true };
+}
+
+const WATCH_RULE = 'Watch Category: never auto-approved; filter-line call before approval. Not request more info and not a deny: the approve or deny call stands on fit.';
+
+// Watch Category section for the drawer: the exact category, why, the fit outcome line,
+// and what to confirm on the filter-line call (framework items + applicant-specific items).
+function watchFilterLine(r, opts) {
+  if (s(r.lane) !== 'WATCH CATEGORY') return null;
+  const o = opts || {};
+  const w = watchKind(r);
+  const title = statedTitle(r);
+  const li = s(r.linkedin_title);
+  const org = orgName(r);
+  const role = rolePhrase(r);
+  const em = emailMeta(r.email);
+  const reason = s(r.reason);
+  const category = w.generic ? 'Watch Category' : `Watch Category — ${w.label}`;
+  const notes = s(r.enrichment_notes).split(/;\s*/)[0];
+  let why = w.generic
+    ? `${role ? `${role}: ` : ''}the record falls in a Framework watch category (wealth, financial advice, insurance, agents, real estate, lending or investment products).`
+    : `${role ? `${role}` : 'This applicant'} works in ${w.noun}${org && !role.includes(org) ? ` at ${org}` : ''}, a Framework watch category.`;
+  if (notes && /confirmed|verified|linkedin/i.test(notes) && !why.includes(notes)) why += ` ${notes.replace(/\.?$/, '.')}`;
+  let outcome;
+  if (o.endorsed) outcome = 'Endorsed → Qualified Lead; filter-line call before admission.';
+  else if (s(r.recommendation) === 'Approved') outcome = 'Approve on fit → filter-line call before admission.';
+  else outcome = 'Deny on fit (filter-line call only if PAC wants to reconsider).';
+  const points = [
+    'They understand the Circle is a community where members deliver for athletes.',
+    `They can name 12-month commitments that aren’t sales of their own ${w.noun} (mentoring, intros, hiring, hosting).`,
+    'They accept the social contract: privacy, and no soliciting PAC athletes as clients.',
+    'They understand business may follow but isn’t the purpose.',
+  ];
+  if (w.agent) points.push('Representation: confirm certification status (e.g. NFLPA or state NIL registration).');
+  // applicant-specific items
+  const fromAnswer = titleFromAnswer(r);
+  if (em.personal && fromAnswer) {
+    points.push(`Personal ${em.domain} email and the title was taken from the application answer${li ? ` (LinkedIn lists ${li})` : ''}: confirm current title and company.`);
+  } else if (em.personal) {
+    points.push(`Personal ${em.domain} email rather than a company domain: confirm the current company${org ? ` (${org})` : ''}.`);
+  } else if (fromAnswer) {
+    points.push(`The title was taken from the application answer${li ? ` (LinkedIn lists ${li})` : ''}: confirm current title.`);
+  }
+  if (!title && !li) points.push(`The title field is blank${org ? ` (only ${org} is listed)` : ''}: confirm current job title and decision authority.`);
+  if (/below the explicit C-suite|seniority|junior|manager|coordinator|associate/i.test(`${reason} ${title}`)) {
+    points.push(`Confirm seniority and decision authority${role ? ` as ${role}` : ''}.`);
+  }
+  if (isFounder(r) || /scale unconfirmed|unconfirmed scale|without a C-suite title or clear scale|small\/early/i.test(reason)) {
+    points.push(`Confirm company scale${org ? ` for ${org}` : ''} (approximate revenue, team size, or institutional funding).`);
+  }
+  return { title: 'Watch Category — filter-line call before approval', category, why, outcome, points, rule: WATCH_RULE };
+}
+
+function watchTooltip(r) {
+  const w = watchKind(r);
+  return w.generic ? WATCH_RULE : WATCH_RULE.replace('Watch Category:', `Watch Category (${w.label}):`);
 }
 
 function athleteBg(r) {
@@ -469,4 +533,4 @@ function identifyDecision(r) {
   };
 }
 
-module.exports = { identifyDecision, recOf };
+module.exports = { identifyDecision, recOf, watchFilterLine, watchTooltip, WATCH_RULE };
