@@ -341,7 +341,7 @@ function buildMoreInfo(r) {
   } else if (lane === 'ATHLETE ROUTING') {
     const bg = athleteBg(r);
     const hasExec = execCredential(r) || isFounder(r);
-    whyParts.push(`Athlete background spotted: ${bg}. Membership routing needs to be confirmed before an Executive Circle decision.`);
+    whyParts.push(`Athlete background spotted: ${bg}. They are directed to Athlete / Signature membership review first, and there is no separate executive credential at scale for the Circle.`);
     points.push(`Verify PAC Athlete / Signature membership eligibility first (${bg}).`);
     if (hasExec) {
       points.push(`They also appear to hold an executive or owner credential (${role || li || title}). Confirm whether they prefer Executive Circle or Signature membership.`);
@@ -360,7 +360,7 @@ function buildMoreInfo(r) {
     points.push('Ask how they plan to contribute to athletes over the next 12 months (specific give-first commitments).');
   } else if (isFounder(r) || /owner\/founder credential|scale unconfirmed/i.test(reason)) {
     const who = role || (org ? `Founder / owner of ${org}` : 'This founder / owner');
-    whyParts.push(`${who}: company scale is unconfirmed, so this stays request more_info rather than a firm approval.`);
+    whyParts.push(`${who}: company scale is unconfirmed, so this is a close call rather than a firm approval.`);
     if (li && statedTitle(r) && li.toLowerCase() !== statedTitle(r).toLowerCase()) {
       whyParts.push(`Public LinkedIn lists ${li}.`);
     }
@@ -376,7 +376,7 @@ function buildMoreInfo(r) {
     if (!org) points.push('Confirm the current organization.');
     points.push('Ask how they plan to contribute to athletes over the next 12 months (specific give-first commitments).');
   } else {
-    whyParts.push('The file has a real credential signal, but a key fit question is still open, so this is held for a short confirmation call rather than a firm approve or deny.');
+    whyParts.push('The file has a real credential signal, but a key fit question is still open, so this is a close call rather than a firm approve or deny.');
     points.push(`Confirm the current role and decision authority${role ? ` (${role})` : ''}.`);
     if (/scale unconfirmed|unconfirmed scale/i.test(reason) || org) {
       points.push(`Confirm company scale${org ? ` for ${org}` : ''} (approximate revenue, team size, or institutional funding).`);
@@ -386,7 +386,7 @@ function buildMoreInfo(r) {
 
   if (/self-serving|selling|client-acquisition|i am in the 1%/i.test(reason)) {
     points.push('On the call, specifically test give-first intent versus selling or client-acquisition — the application answer currently reads as self-serving.');
-    if (!whyParts.length) whyParts.push('The application answer currently reads as self-serving, so intent needs to be verified before a firm decision.');
+    if (!whyParts.length) whyParts.push('The application answer currently reads as self-serving, so give-first intent is the open question.');
   }
 
   // v8 discovery needs, tailored (skip generic-only leftovers already covered)
@@ -435,16 +435,38 @@ function buildMoreInfo(r) {
 
 function recOf(r) {
   if (r.recommendation) return r.recommendation;
-  if (s(r.strength) === 'Borderline') return 'Request more info';
   return s(r.decision);
 }
 
+function isBorderline(r) {
+  return r.borderline === true || s(r.strength) === 'Borderline';
+}
+
+// Decisions are binary. A Borderline row still gets an approve or deny rationale; the close-call
+// reason (what kept it from being firm) and what to confirm on the call are added alongside.
 function identifyDecision(r) {
   const rec = recOf(r);
-  if (rec === 'Request more info' || rec === 'request more_info') return buildMoreInfo(r);
-  if (rec === 'Approved') return buildApprove(r);
-  if (rec === 'Denied') return buildDeny(r);
-  return null;
+  let base = null;
+  if (rec === 'Approved') base = buildApprove(r);
+  else if (rec === 'Denied') base = buildDeny(r);
+  if (!base) return null;
+  if (!isBorderline(r)) return base;
+  const close = buildMoreInfo(r);
+  const lean = rec === 'Approved' ? 'approve' : 'deny';
+  let why = s(close.why_held);
+  if (!why) {
+    why = rec === 'Approved'
+      ? 'The credential clears the bar, but scale or authority is not fully confirmed, so this is a borderline approve.'
+      : 'There is some credential signal, but not enough confirmed executive scale or authority for the Circle, so this is a borderline deny.';
+  }
+  if (!statedTitle(r) && !/title/i.test(why)) why += ' The title field was blank, which keeps this borderline.';
+  return {
+    heading: `${base.heading} (borderline ${lean})`,
+    why_label: 'Why it’s borderline',
+    why_held: why,
+    points: base.points,
+    confirm: (close.points || []).slice(0, 4),
+  };
 }
 
 module.exports = { identifyDecision, recOf };

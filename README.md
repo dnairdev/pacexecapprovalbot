@@ -70,7 +70,9 @@ Enrichment columns:
 | `lane_original` | Prior operational lane, kept for audit |
 | `pac_decision` | PAC Decision derived from current board stage: Approved, Denied, Pending, In pipeline, or Closed |
 
-PAC overrides: when a `request more_info` hold is later Approved by the PAC team on the deal board, the table shows `approve` with a `PAC OVERRIDE` tag and the drawer preserves the original hold rationale. Stages in the CSV are refreshed from the deal board (read-only).
+Binary decisions: every evaluated applicant is `approve` or `deny`; there is no request-more-info outcome. `Borderline` strength is shown as a muted `BORDERLINE` tag next to the pill, and the drawer explains why it was a close call and what to confirm on the call. A blank title caps confidence at 55% Borderline but still picks a lean. Rows that were previously resolved from a request-more-info value keep their prior call in `pre_binary_decision`, `pre_binary_strength`, `pre_binary_confidence_pct` and `pre_binary_reason`.
+
+PAC overrides: when the bot leaned deny on a borderline case and the PAC team approved it on the deal board, the table shows `approve` with a `PAC OVERRIDE` tag and the drawer preserves the original rationale. Any other disagreement is shown as a plain mismatch. Stages in the CSV are refreshed from the deal board (read-only).
 
 Endorsed → Qualified Lead: anyone with a named endorser (endorsed_by, referral_name, exec_circle_origin, the endorsement question, or a submitted endorsement code — not the member's own issued code) is set to `approve` (firm) and goes straight to Qualified Lead, overriding fit scoring and any hold or deny. Only Stay Away / Do NOT Solicit overrides an endorsement. The CSV keeps the original call in `pre_endorsement_decision`, `pre_endorsement_strength`, `pre_endorsement_confidence_pct` and `pre_endorsement_reason`, with `endorsed_override`, `endorser` and `endorsement_note`. The table shows an `ENDORSED` tag and the drawer preserves the original fit rationale.
 

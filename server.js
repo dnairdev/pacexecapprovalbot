@@ -120,8 +120,16 @@ function isRelationshipLane(lane) {
   return /relationship/i.test(s(lane));
 }
 
-function recOf(decision, strength) {
-  return s(strength) === 'Borderline' ? 'Request more info' : s(decision);
+// Decisions are binary: approve or deny. Borderline is a confidence tag, not a third outcome.
+function binaryDecision(decision) {
+  const d = s(decision);
+  if (/^approv/i.test(d)) return 'Approved';
+  if (/^den/i.test(d)) return 'Denied';
+  // Any unresolved legacy value (e.g. "Request More Info") leans deny until re-scored.
+  return d ? 'Denied' : '';
+}
+function recOf(decision) {
+  return binaryDecision(decision);
 }
 
 function pacDecision(stage) {
@@ -212,7 +220,8 @@ function loadAll() {
       stage: s(r.current_board_stage),
       stage_at_scoring: s(r.stage_at_scoring),
       scored_on: s(r.scored_on),
-      decision: s(r.revised_decision),
+      decision: binaryDecision(r.revised_decision),
+      decision_raw: s(r.revised_decision),
       strength: s(r.revised_strength),
       confidence: num(r.revised_confidence_pct),
       auto_approve: s(r.auto_approve_ready) === 'Yes',
@@ -238,7 +247,12 @@ function loadAll() {
     row.enrichment_changed = /\(enrichment\)/i.test(row.change);
     row.flipped = /^Flipped/i.test(row.change);
     row.changed = row.change !== '' && !/^Unchanged/i.test(row.change);
-    row.recommendation = row.strength === 'Borderline' ? 'Request more info' : row.decision;
+    row.borderline = row.strength === 'Borderline' || (row.decision_raw && !/^(approv|den)/i.test(row.decision_raw));
+    if (row.borderline && row.strength !== 'Borderline') row.strength = 'Borderline';
+    row.recommendation = row.decision;
+    row.pre_binary_decision = s(r.pre_binary_decision);
+    row.pre_binary_strength = s(r.pre_binary_strength);
+    row.pre_binary_confidence = num(r.pre_binary_confidence_pct);
     row.lane = displayLane(row);
     row.lane_reason = laneReason(row);
     row.pac_decision = s(r.pac_decision) || pacDecision(row.stage);
@@ -252,12 +266,13 @@ function loadAll() {
       row.fit_strength = s(r.pre_endorsement_strength) || row.strength;
       row.fit_confidence = num(r.pre_endorsement_confidence_pct);
       row.fit_reason = s(r.pre_endorsement_reason);
-      row.fit_recommendation = recOf(row.fit_decision, row.fit_strength);
+      row.fit_recommendation = recOf(row.fit_decision);
+      row.fit_borderline = row.fit_strength === 'Borderline';
       row.recommendation = 'Approved';
       row.override_note = `Endorsed by ${row.endorser} — goes straight to Qualified Lead.`;
-      const fitRow = { ...row, decision: row.fit_decision, strength: row.fit_strength, reason: row.fit_reason || row.reason, recommendation: row.fit_recommendation };
+      const fitRow = { ...row, decision: row.fit_decision, strength: row.fit_strength, borderline: row.fit_borderline, reason: row.fit_reason || row.reason, recommendation: row.fit_recommendation };
       const ident = identifyDecision(fitRow);
-      row.identify = ident ? { ...ident, heading: `Original fit rationale — ${row.fit_recommendation === 'Approved' ? 'approve' : row.fit_recommendation === 'Denied' ? 'deny' : 'request more info'}${row.fit_strength ? ` (${row.fit_strength.toLowerCase()})` : ''}` } : null;
+      row.identify = ident ? { ...ident, heading: `Original fit rationale — ${row.fit_recommendation === 'Approved' ? 'approve' : 'deny'}${row.fit_strength ? ` (${row.fit_strength.toLowerCase()})` : ''}` } : null;
       row.bot_recommendation = row.fit_recommendation;
       row.pac_override = false;
       row.pac_match = pacMatch(row.recommendation, row.pac_decision);
@@ -266,13 +281,14 @@ function loadAll() {
     // Keep the bot's original hold rationale; build it before any PAC override changes the recommendation.
     row.identify = identifyDecision(row);
     row.bot_recommendation = row.recommendation;
-    row.pac_override = row.recommendation === 'Request more info' && row.pac_decision === 'Approved';
+    // PAC OVERRIDE only where the bot leaned deny on a borderline case and the PAC team approved.
+    row.pac_override = row.borderline && row.recommendation === 'Denied' && row.pac_decision === 'Approved';
     if (row.pac_override) {
       // The PAC team approved a held applicant on the deal board: show approve + PAC OVERRIDE.
       row.recommendation = 'Approved';
       row.auto_approve = false;
-      row.override_note = 'Approved by the PAC team on the deal board — overrides the initial request more_info hold.';
-      if (row.identify) row.identify = { ...row.identify, heading: 'Original hold — what the bot wanted to verify' };
+      row.override_note = 'Approved by the PAC team on the deal board — overrides the bot’s borderline deny.';
+      if (row.identify) row.identify = { ...row.identify, heading: 'Original borderline deny — what the bot saw' };
     }
     row.pac_match = pacMatch(row.recommendation, row.pac_decision);
     return row;
@@ -294,7 +310,7 @@ const DATA = loadAll();
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
-  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['confidence', 'Confidence %'],
+  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['borderline', 'Borderline'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
@@ -339,6 +355,7 @@ function applyFilters(viewKey, query) {
       if (en === 'title_enriched' && !r.title_enriched) return false;
       if (en === 'enrich_changed' && !r.enrichment_changed) return false;
       if (en === 'endorsed' && !r.endorsed_override) return false;
+      if (en === 'borderline' && !r.borderline) return false;
     }
     if (f('strength') && r.strength !== f('strength')) return false;
     if (view.kind === 'revised') {
@@ -371,11 +388,11 @@ function enrichSummary(rows) {
 function summarize(viewKey) {
   const view = VIEWS[viewKey];
   const rows = view.rows;
-  const recOf = (r) => r.recommendation || (r.strength === 'Borderline' ? 'Request more info' : r.decision);
+  const recOf = (r) => r.recommendation || r.decision;
   const approved = rows.filter((r) => recOf(r) === 'Approved').length;
   const denied = rows.filter((r) => recOf(r) === 'Denied').length;
-  const more_info = rows.filter((r) => recOf(r) === 'Request more info').length;
-  const base = { total: rows.length, approved, denied, more_info };
+  const borderline = rows.filter((r) => r.borderline).length;
+  const base = { total: rows.length, approved, denied, borderline };
   if (view.kind === 'revised') {
     base.auto_approve = rows.filter((r) => r.auto_approve).length;
     base.flipped = rows.filter((r) => r.flipped).length;
