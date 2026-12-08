@@ -91,7 +91,15 @@
     else if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
     else if (r.pac_override && rec === 'Approved') kids.push(h('span', { class: 'auto override', title: 'Approved by the PAC team on the deal board — overrides the bot’s borderline deny', text: 'PAC OVERRIDE' }));
     else if (r.borderline) kids.push(h('span', { class: 'auto borderline', title: 'Close call — the drawer explains why it is borderline', text: 'BORDERLINE' }));
-    return h('div', { class: 'recwrap' }, kids);
+    var wrap = h('div', { class: 'recwrap' }, kids);
+    if (!r.call_outlook) return wrap;
+    return h('div', { class: 'recstack' }, [wrap, outlookTag(r)]);
+  }
+  function outlookClass(o) {
+    return o === 'Approve once confirmed' ? 'ok' : o === 'Could flip to approve' ? 'flip' : 'stay';
+  }
+  function outlookTag(r) {
+    return h('span', { class: 'outlook ' + outlookClass(r.call_outlook), title: 'If the call / checks pass: ' + r.call_outlook + (r.call_outlook_note ? ' — ' + r.call_outlook_note : ''), text: r.call_outlook });
   }
   function pacValue(r) {
     if (r.pac_decision) return r.pac_decision;
@@ -225,6 +233,8 @@
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
         { value: 'endorsed', text: 'Endorsed → Qualified Lead' }, { value: 'borderline', text: 'Borderline (close call)' },
+        { value: 'outlook_any', text: 'Call outlook: any' }, { value: 'outlook_approve', text: 'Outlook: Approve once confirmed' },
+        { value: 'outlook_flip', text: 'Outlook: Could flip to approve' }, { value: 'outlook_deny', text: 'Outlook: Likely stays deny' },
         { value: 'flagged', text: 'Contact Note' }, { value: 'title_enriched', text: 'Title Enriched' }
       ], v);
       if (node) tb.appendChild(node);
@@ -453,6 +463,13 @@
         ])
       ].filter(Boolean)));
     }
+    if (r.call_outlook) {
+      kids.push(h('div', { class: 'outlook-line ' + outlookClass(r.call_outlook) }, [
+        h('span', { class: 'outlook ' + outlookClass(r.call_outlook), text: r.call_outlook }),
+        h('span', { class: 'ol-text' }, [h('b', { text: 'If the call / checks pass · ' }), r.call_outlook_note || (r.call_outlook === 'Likely stays deny' ? 'No call expected to change the fit call.' : 'See what to confirm below.')]),
+        h('div', { class: 'muted ol-sub', text: 'The ' + (recKind(r) === 'Approved' ? 'approve' : 'deny') + ' call itself is unchanged; this is the outlook for the close call.' })
+      ]));
+    }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
     var enSec = endorsedSec(r);
     if (enSec) kids.push(enSec);
@@ -594,6 +611,7 @@
     ], 'wide'));
     m.appendChild(mCard('Recommendations are binary', [
       h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary recommendation: approve or deny. There is no request more_info outcome. Borderline is a confidence tag (BORDERLINE) on close calls, not a separate decision; a blank title caps confidence at 55% Borderline but still picks a lean. When the bot leaned deny on a borderline case and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
+      h('p', { class: 'mnote', text: 'Call outlook tags on Pending borderline close calls show where the call is headed if the filter-line call or checks pass: Approve once confirmed (borderline approve), Could flip to approve (borderline deny the call could reverse), or Likely stays deny (borderline deny). They do not change the approve or deny call.' }),
       h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {
         return h('div', { class: 'mlane' }, [
           h('span', { class: 'pill rec ' + l[1], text: l[0] }),

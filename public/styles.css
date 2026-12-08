@@ -337,3 +337,12 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .watch-note .watch-sub { margin-top: 10px; }
 .watch-note ul { margin: 0 0 8px; padding-left: 18px; line-height: 1.5; }
 .watch-note .watch-rule { font-size: 12px; margin-top: 6px; }
+
+.recstack { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.outlook { display: inline-block; white-space: nowrap; font-size: 10px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid transparent; }
+.outlook.ok { color: #86efac; background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.35); }
+.outlook.flip { color: #fcd34d; background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.35); }
+.outlook.stay { color: #a1a1aa; background: rgba(161,161,170,.10); border-color: rgba(161,161,170,.28); }
+.outlook-line { margin: 0 0 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3f3f46; background: #111113; line-height: 1.5; font-size: 13px; }
+.outlook-line .outlook { margin-right: 8px; font-size: 11px; }
+.outlook-line .ol-sub { font-size: 12px; margin-top: 4px; }

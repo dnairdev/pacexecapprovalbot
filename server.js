@@ -198,6 +198,14 @@ function laneReason(r) {
   return '';
 }
 
+const OUTLOOKS = ['Approve once confirmed', 'Could flip to approve', 'Likely stays deny'];
+const FLIP_RE = /could flip|would flip|flip to approve|could move to approve|would (be an )?approve if|approve if (he|she|they)|upgrade to approve/i;
+function deriveOutlook(row) {
+  if (row.recommendation === 'Approved') return OUTLOOKS[0];
+  if (FLIP_RE.test(`${row.reason} ${row.enrichment_notes || ''}`)) return OUTLOOKS[1];
+  return OUTLOOKS[2];
+}
+
 function loadAll() {
   // Loaded only to enrich Unreviewed / All Decisions (email_type, category, title_bucket,
   // endorsed, endorsed_by, record_source, answer_excerpt). Not served as its own view.
@@ -294,6 +302,19 @@ function loadAll() {
     return row;
   });
 
+  // Call outlook for Pending borderline close calls: CSV value wins; otherwise derive from the lean.
+  for (const row of revised) {
+    row.call_outlook = '';
+    row.call_outlook_note = '';
+  }
+  const rawById = new Map(revisedRawEval.map((r) => [s(r.deal_id), r]));
+  for (const row of revised) {
+    const raw = rawById.get(row.deal_id) || {};
+    if (row.stage !== 'App Submitted' || !row.borderline || row.endorsed_override) continue;
+    row.call_outlook = s(raw.call_outlook) || deriveOutlook(row);
+    row.call_outlook_note = s(raw.call_outlook_note);
+  }
+
   // Watch Category: never auto-approved; filter-line call before approval. The approve/deny call stands on fit.
   for (const row of revised) {
     if (row.lane !== 'WATCH CATEGORY') continue;
@@ -323,7 +344,7 @@ const DATA = loadAll();
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
-  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['borderline', 'Borderline'], ['confidence', 'Confidence %'],
+  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['borderline', 'Borderline'], ['call_outlook', 'Call Outlook'], ['call_outlook_note', 'Call Outlook Note'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
@@ -369,6 +390,10 @@ function applyFilters(viewKey, query) {
       if (en === 'enrich_changed' && !r.enrichment_changed) return false;
       if (en === 'endorsed' && !r.endorsed_override) return false;
       if (en === 'borderline' && !r.borderline) return false;
+      if (en === 'outlook_any' && !r.call_outlook) return false;
+      if (en === 'outlook_approve' && r.call_outlook !== OUTLOOKS[0]) return false;
+      if (en === 'outlook_flip' && r.call_outlook !== OUTLOOKS[1]) return false;
+      if (en === 'outlook_deny' && r.call_outlook !== OUTLOOKS[2]) return false;
     }
     if (f('strength') && r.strength !== f('strength')) return false;
     if (view.kind === 'revised') {
@@ -406,6 +431,7 @@ function summarize(viewKey) {
   const denied = rows.filter((r) => recOf(r) === 'Denied').length;
   const borderline = rows.filter((r) => r.borderline).length;
   const base = { total: rows.length, approved, denied, borderline };
+  base.outlook = Object.fromEntries(OUTLOOKS.map((o) => [o, rows.filter((r) => r.call_outlook === o).length]));
   if (view.kind === 'revised') {
     base.auto_approve = rows.filter((r) => r.auto_approve).length;
     base.flipped = rows.filter((r) => r.flipped).length;
