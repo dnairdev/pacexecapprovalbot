@@ -357,6 +357,25 @@
       }))
     ]);
   }
+  function srcLinks(urls) {
+    if (!urls || !urls.length) return null;
+    return h('span', { class: 'wsrc' }, urls.map(function (u, i) {
+      var host = u.replace(/^https:\/\/(www\.)?/i, '').split('/')[0];
+      return h('a', { href: u, target: '_blank', rel: 'noopener noreferrer nofollow', class: 'extlink', text: host + ' ↗' });
+    }));
+  }
+  function wealthSec(r) {
+    if (!r.company_line && !r.net_worth_estimate) return null;
+    var nw = r.net_worth_estimate || 'Not public';
+    var kids = [
+      h('div', { class: 'wline' }, [h('span', { class: 'wk', text: 'Company' }), h('span', { class: 'wv' + (r.company_public ? ' pub' : ''), text: r.company_line || 'Unknown' })]),
+      h('div', { class: 'wline' }, [h('span', { class: 'wk', text: 'Net worth' }), h('span', { class: 'wv' + (/^not public$/i.test(nw) ? ' muted' : ''), text: nw })])
+    ];
+    var links = srcLinks(r.wealth_sources);
+    if (links) kids.push(h('div', { class: 'wline' }, [h('span', { class: 'wk', text: 'Sources' }), links]));
+    kids.push(h('div', { class: 'muted wnote', text: 'Context for Business Impact and Influence only. Wealth alone is never the reason to approve.' }));
+    return sec('Company & wealth context', h('div', { class: 'wealth' }, kids));
+  }
   function contactSec(r) {
     return sec('Contact & application', kv([
       ['Name', r.name], ['Email', r.email], ['Organization', r.organization], ['Title', r.title],
@@ -471,6 +490,8 @@
       ]));
     }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
+    var wsec = wealthSec(r);
+    if (wsec) kids.push(wsec);
     var enSec = endorsedSec(r);
     if (enSec) kids.push(enSec);
     var ovSec = overrideSec(r);
@@ -611,6 +632,7 @@
     ], 'wide'));
     m.appendChild(mCard('Recommendations are binary', [
       h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary recommendation: approve or deny. There is no request more_info outcome. Borderline is a confidence tag (BORDERLINE) on close calls, not a separate decision; a blank title caps confidence at 55% Borderline but still picks a lean. When the bot leaned deny on a borderline case and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
+      h('p', { class: 'mnote', text: 'Company market cap (public companies) or best public scale signal (private companies), and a net-worth estimate only where a real public source exists, are shown in the drawer as context for Business Impact and Influence. Wealth alone is never the reason to approve, and no number is ever inferred from a title.' }),
       h('p', { class: 'mnote', text: 'Call outlook tags on Pending borderline close calls show where the call is headed if the filter-line call or checks pass: Approve once confirmed (borderline approve), Could flip to approve (borderline deny the call could reverse), or Likely stays deny (borderline deny). They do not change the approve or deny call.' }),
       h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {
         return h('div', { class: 'mlane' }, [

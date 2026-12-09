@@ -69,6 +69,29 @@ function enrichmentFields(r) {
     pre_strength: s(r.pre_enrichment_strength),
     pre_confidence: num(r.pre_enrichment_confidence_pct),
     pre_lane: s(r.pre_enrichment_lane),
+    ...wealthFields(r),
+  };
+}
+
+// Company scale / market cap and public net-worth context (fit context for Business Impact and Influence only).
+function safeUrls(v) {
+  return s(v).split(/\s*[;,]\s*|\s+/).map((u) => u.trim())
+    .filter((u) => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i.test(u)).slice(0, 8);
+}
+function wealthFields(r) {
+  const cap = s(r.company_market_cap);
+  const scale = s(r.company_scale);
+  const isPublic = cap && !/^private$/i.test(cap) && !/^not a company/i.test(cap);
+  let company_line = '';
+  if (isPublic) company_line = cap;
+  else if (cap || scale) company_line = [cap, scale && scale !== 'Unknown' ? scale : (cap ? 'scale unknown' : '')].filter(Boolean).join(' · ');
+  return {
+    company_market_cap: cap,
+    company_scale: scale,
+    company_public: !!isPublic,
+    company_line,
+    net_worth_estimate: s(r.net_worth_estimate),
+    wealth_sources: safeUrls(r.wealth_sources),
   };
 }
 
@@ -350,6 +373,7 @@ const REVISED_COLS = [
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
   ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Contact Note'],
   ['enrichment_notes', 'Enrichment Notes'],
+  ['company_market_cap', 'Company Market Cap'], ['company_scale', 'Company Scale'], ['net_worth_estimate', 'Net Worth Estimate'], ['wealth_sources', 'Wealth Sources'],
 ];
 const VIEWS = {
   unreviewed: { title: 'Unreviewed', rows: DATA.unreviewed, cols: REVISED_COLS, kind: 'revised', file: 'unreviewed' },
@@ -700,6 +724,7 @@ app.get('/api/export/:view', (req, res) => {
       v.cols
         .map(([key]) => {
           if (key === 'gates_failed') return csvCell(r.gates.filter((g) => !g.pass).map((g) => g.gate).join(' '));
+          if (Array.isArray(r[key])) return csvCell(r[key].join(' ; '));
           if (typeof r[key] === 'boolean') return csvCell(r[key] ? 'Yes' : 'No');
           return csvCell(r[key]);
         })

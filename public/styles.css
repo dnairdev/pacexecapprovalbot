@@ -346,3 +346,11 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .outlook-line { margin: 0 0 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3f3f46; background: #111113; line-height: 1.5; font-size: 13px; }
 .outlook-line .outlook { margin-right: 8px; font-size: 11px; }
 .outlook-line .ol-sub { font-size: 12px; margin-top: 4px; }
+
+.wealth { border: 1px solid #27272a; border-radius: 10px; padding: 12px 14px; background: #111113; }
+.wealth .wline { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 4px 0; font-size: 13px; line-height: 1.5; }
+.wealth .wk { color: #a1a1aa; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding-top: 1px; }
+.wealth .wv.pub { color: #e4e4e7; font-weight: 600; }
+.wealth .wsrc { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.wealth .wsrc a { font-size: 12px; overflow-wrap: anywhere; }
+.wealth .wnote { font-size: 12px; margin-top: 6px; }

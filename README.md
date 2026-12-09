@@ -87,3 +87,14 @@ lanes, and accuracy against human PAC decisions.
 
 `render.yaml` defines the `pacexecapprovalbot` web service (Node, starter plan, Virginia). When creating the Blueprint,
 set `DASHBOARD_PASSWORD`; `SESSION_SECRET` is generated automatically.
+
+## Company & wealth context
+
+The decisions CSV carries four context columns, shown in the drawer's "Company & wealth context" section and included in CSV exports:
+
+- `company_market_cap`: `ticker (company) · cap · as-of date` for public companies, otherwise `Private` (or `Not a company` for schools).
+- `company_scale`: for private companies, the best public scale signal (revenue, valuation, funding, or headcount band) with its source, otherwise `Unknown`.
+- `net_worth_estimate`: only from a real public source (rich lists, a reported exit price, filings, or press), given as a range with its source, otherwise `Not public`. Never inferred from a title.
+- `wealth_sources`: the https URLs used (`;`-separated).
+
+Every Pending row is backfilled; other rows only have `company_market_cap` where the employer is clearly public. These are context for Business Impact and Influence only. Wealth alone is never the reason to approve, and the columns do not change any decision.
