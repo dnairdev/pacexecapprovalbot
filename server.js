@@ -194,10 +194,22 @@ function pacMatch(rec, pac) {
 const WATCH_RE = /wealth|financial advisor|insurance|real estate|lending|mortgage|player agency|athlete agency|athlete management|watch category/i;
 const ATHLETE_RE = /olympian|\boly\b|national-team|national team|former pro|ex-pro|retired athlete|professional (golf|athlete)|athlete routing|pro athlete/i;
 
+// Athlete Routing is about the applicant being an athlete, not about athletes as clients, investors or audience.
+// 1) Trust an explicit athlete-routing call in lane_original (set at scoring time).
+// 2) Otherwise require an affirmative routing call in the reason (e.g. "Athlete Routing first (rule 6)") with no
+//    negation ("no athlete routing", "athlete routing removed", "not a pro athlete"...), or an OLY post-nominal.
+//    Bio keywords like "former NBA player" or "pro athletes" are not used: they often describe clients, investors
+//    or contacts. The stored lane column alone is not enough either: older syncs copied the old keyword match into it.
+const ATHLETE_AFFIRM_RE = /athlete routing (comes first|first|applies)|goes to athlete routing|routes? (him |her |them )?to athlete\s*\/\s*signature|directed to athlete membership/i;
+const ATHLETE_NEG_RE = /\bno athlete routing|athlete routing removed|not (treated as|trigger) athlete routing|does not trigger athlete routing|route to athlete routing only if|so no (athlete )?routing|not a pro (athlete|or national-team athlete)|is amateur,? so/i;
+
 function isAthleteLane(r) {
-  const orig = s(r.lane_original || r.orig_lane || r.lane);
-  const blob = `${s(r.reason)} ${s(r.title)} ${s(r.name)} ${s(r.linkedin_title)}`;
-  return /athlete routing|athletes and former/i.test(orig) || ATHLETE_RE.test(blob);
+  const orig = s(r.lane_original || r.orig_lane);
+  if (/athlete routing|athletes and former/i.test(orig)) return true;
+  const reason = s(r.reason);
+  if (ATHLETE_NEG_RE.test(reason)) return false;
+  if (/(^|\s)OLY(\s|$)/.test(s(r.name))) return true;
+  return ATHLETE_AFFIRM_RE.test(reason);
 }
 
 function isWatchLane(r) {
