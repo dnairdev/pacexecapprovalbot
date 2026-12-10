@@ -329,7 +329,7 @@ function loadAll() {
       row.override_note = `Endorsed by ${row.endorser} — goes straight to Qualified Lead.`;
       const fitRow = { ...row, decision: row.fit_decision, strength: row.fit_strength, borderline: row.fit_borderline, reason: row.fit_reason || row.reason, recommendation: row.fit_recommendation };
       const ident = identifyDecision(fitRow);
-      row.identify = ident ? { ...ident, heading: `Original fit rationale — ${row.fit_recommendation === 'Approved' ? 'approve' : 'deny'}${row.fit_strength ? ` (${row.fit_strength.toLowerCase()})` : ''}` } : null;
+      row.identify = ident ? { ...ident, heading: `Original fit rationale — ${row.fit_recommendation === 'Approved' ? 'approve' : 'deny'}${row.fit_strength && row.fit_strength !== 'Borderline' ? ` (${row.fit_strength.toLowerCase()})` : ''}` } : null;
       row.bot_recommendation = row.fit_recommendation;
       row.pac_override = false;
       row.pac_match = pacMatch(row.recommendation, row.pac_decision);
@@ -344,8 +344,8 @@ function loadAll() {
       // The PAC team approved a held applicant on the deal board: show approve + PAC OVERRIDE.
       row.recommendation = 'Approved';
       row.auto_approve = false;
-      row.override_note = 'Approved by the PAC team on the deal board — overrides the bot’s borderline deny.';
-      if (row.identify) row.identify = { ...row.identify, heading: 'Original borderline deny — what the bot saw' };
+      row.override_note = 'Approved by the PAC team on the deal board — overrides the bot’s deny.';
+      if (row.identify) row.identify = { ...row.identify, heading: 'Original deny — what the bot saw' };
     }
     row.pac_match = pacMatch(row.recommendation, row.pac_decision);
     return row;

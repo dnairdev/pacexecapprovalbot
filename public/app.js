@@ -30,9 +30,9 @@
   }
   function decisionPill(d) {
     if (!d) return h('span', { class: 'pill rec none', text: '—' });
-    if (d === 'Approved') return h('span', { class: 'pill rec approve', text: 'approve' });
-    if (d === 'Denied') return h('span', { class: 'pill rec deny', text: 'deny' });
-    return h('span', { class: 'pill rec info', text: String(d).toLowerCase() });
+    if (d === 'Approved') return h('span', { class: 'pill rec approve', text: 'APPROVE' });
+    if (d === 'Denied') return h('span', { class: 'pill rec deny', text: 'DENY' });
+    return h('span', { class: 'pill rec info', text: String(d).toUpperCase() });
   }
   function strengthTag(s) {
     if (!s) return null;
@@ -49,7 +49,7 @@
   function lanePill(l, reason) {
     if (!l) return h('span', { class: 'lane-empty', text: '—' });
     var x = laneLabel(l);
-    return h('span', { class: 'pill lane ' + x[1], title: reason || l, text: x[0] });
+    return h('span', { class: 'pill lane ' + x[1], title: 'Routing lane, not a decision' + (reason ? ' — ' + reason : ''), text: x[0] });
   }
   function boolPill(v, yes, no) {
     return h('span', { class: 'chip ' + (v ? 'green' : ''), text: v ? yes : no });
@@ -89,7 +89,7 @@
     var kids = [decisionPill(rec)];
     if (r.endorsed_override && rec === 'Approved') kids.push(h('span', { class: 'auto endorsed', title: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead', text: 'ENDORSED' }));
     else if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
-    else if (r.pac_override && rec === 'Approved') kids.push(h('span', { class: 'auto override', title: 'Approved by the PAC team on the deal board — overrides the bot’s borderline deny', text: 'PAC OVERRIDE' }));
+    else if (r.pac_override && rec === 'Approved') kids.push(h('span', { class: 'auto override', title: 'Approved by the PAC team on the deal board — overrides the bot’s deny', text: 'PAC OVERRIDE' }));
     var wrap = h('div', { class: 'recwrap' }, kids);
     var extra = [];
     if (r.easy_label) extra.push(easyPill(r));
@@ -133,8 +133,9 @@
     if (d === 'Approved') cls = 'pac approve';
     else if (d === 'Denied') cls = 'pac deny';
     else if (d === 'Pending') cls = 'pac pending';
+    var shown = d === 'Approved' ? 'APPROVE' : d === 'Denied' ? 'DENY' : d;
     return h('div', { class: 'pacwrap', title: r.pac_match ? ('Bot vs PAC: ' + r.pac_match) : '' }, [
-      h('span', { class: cls, text: d || '—' })
+      h('span', { class: cls, text: shown || '—' })
     ]);
   }
   function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
@@ -143,10 +144,10 @@
   var queueCols = [
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
     { label: 'Applicant', td: 'col-who', render: applicantCell },
-    { label: 'Lane', td: 'col-lane', w: '150px', render: laneCell },
-    { label: 'Recommendation', td: 'col-rec', w: '184px', render: recCell },
+    { label: 'Decision', td: 'col-rec', w: '190px', title: 'The bot’s decision: APPROVE or DENY', render: recCell },
+    { label: 'Lane (routing)', td: 'col-lane', w: '160px', title: 'Routing lane, not a decision', render: laneCell },
     { label: 'Confidence', td: 'col-conf', w: '105px', render: confCell },
-    { label: 'PAC Decision', td: 'col-pac', w: '120px', render: pacCell }
+    { label: 'PAC Decision', td: 'col-pac', w: '120px', title: 'What the PAC team decided on the deal board', render: pacCell }
   ];
   var unreviewedCols = queueCols;
   var allDecisionCols = queueCols;
@@ -239,8 +240,8 @@
     var fx = d.facets || {};
     c.filters.forEach(function (name) {
       var node = null, v = state.f[name];
-      if (name === 'decision') node = sel('decision', 'All decisions', opts(['Approved', 'Denied']), v);
-      if (name === 'lane') node = sel('lane', 'All lanes', opts(fx.lanes), v);
+      if (name === 'decision') node = sel('decision', 'All decisions', [{ value: 'Approved', text: 'Approve' }, { value: 'Denied', text: 'Deny' }], v);
+      if (name === 'lane') node = sel('lane', 'All lanes (routing)', opts(fx.lanes), v);
       if (name === 'match') node = sel('match', 'Bot vs PAC: any', [{ value: 'Match', text: 'Match' }, { value: 'Diff', text: 'Diff' }], v);
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
@@ -291,7 +292,7 @@
         var ag = d.summary.agreement;
         var pct = ag.pct == null ? '—' : ag.pct + '%';
         box.appendChild(h('span', { class: 'lead', text: 'Bot vs PAC agreement: ' + ag.matched + '/' + ag.decided + ' (' + pct + ') on decided deals' }));
-        box.appendChild(h('span', null, [h('b', { text: String(ag.overrides || 0) }), ' PAC overrides (borderline deny, then approved by the PAC team)']));
+        box.appendChild(h('span', null, [h('b', { text: String(ag.overrides || 0) }), ' PAC overrides (bot said deny, then approved by the PAC team)']));
       }
       if (d.summary.agreement && d.summary.agreement.endorsed) {
         box.appendChild(h('span', null, [h('b', { text: String(d.summary.agreement.endorsed) }), ' endorsed → Qualified Lead']));
@@ -315,7 +316,7 @@
     t.appendChild(h('colgroup', null, c.cols.map(function (col) {
       return h('col', col.w ? { style: 'width:' + col.w } : null);
     })));
-    t.appendChild(h('thead', null, [h('tr', null, c.cols.map(function (col) { return h('th', { class: col.td || '', text: col.label }); }))]));
+    t.appendChild(h('thead', null, [h('tr', null, c.cols.map(function (col) { return h('th', { class: col.td || '', title: col.title || '', text: col.label }); }))]));
     var body = h('tbody');
     if (!d.rows.length) {
       body.appendChild(h('tr', { class: 'empty-row' }, [h('td', { colspan: String(c.cols.length) }, [h('div', { class: 'empty', text: 'No rows match the current search and filters.' })])]));
@@ -343,18 +344,6 @@
     return g;
   }
   function sec(title, node) { return h('div', { class: 'sec' }, [h('h4', { text: title }), node]); }
-  function decisionBox(title, r) {
-    var rec = recKind(r);
-    return h('div', { class: 'box' }, [
-      h('div', { class: 't', text: title }),
-      h('div', null, [decisionPill(rec),
-        r.endorsed_override && rec === 'Approved' ? h('span', { class: 'auto endorsed', title: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead', text: 'ENDORSED → QUALIFIED LEAD' }) : null,
-        r.auto_approve && rec === 'Approved' && !r.endorsed_override ? h('span', { class: 'auto', text: 'AUTO' }) : null,
-        r.pac_override && rec === 'Approved' ? h('span', { class: 'auto override', text: 'PAC OVERRIDE' }) : null,
-].filter(Boolean)),
-      h('div', { class: 'cf' }, [r.confidence === null || r.confidence === undefined ? '—' : r.confidence + '%', h('small', { text: ' confidence' })])
-    ]);
-  }
   function gatesNode(gates, note) {
     if (!gates || !gates.length) return h('div', { class: 'muted', text: note || 'No gate breakdown available for this record.' });
     var failed = gates.filter(function (g) { return !g.pass; }).length;
@@ -425,7 +414,7 @@
     var kids = [
       h('b', { text: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead.' }),
       h('span', { text: ' An endorsement overrides fit scoring and any deny. Original fit call: ' }),
-      h('code', { text: fit + (r.fit_strength ? ' (' + r.fit_strength.toLowerCase() + ')' : '') + fitConf }),
+      h('code', { text: fit + (r.fit_strength && r.fit_strength !== 'Borderline' ? ' (' + r.fit_strength.toLowerCase() + ')' : '') + fitConf }),
       h('span', { text: '. The original fit rationale is preserved below.' + (r.stage ? ' Current board stage: ' + r.stage + '.' : '') })
     ];
     if (r.endorsement_note) kids.push(h('div', { class: 'muted', style: 'margin-top:8px;font-size:12.5px', text: 'Context · ' + r.endorsement_note }));
@@ -436,7 +425,7 @@
     var stage = r.stage ? ' Current board stage: ' + r.stage + '.' : '';
     return sec('PAC Team Override', h('div', { class: 'override-note' }, [
       h('b', { text: 'Approved by the PAC team on the deal board — overrides the bot’s ' }),
-      h('code', { text: 'borderline deny' }),
+      h('code', { text: 'deny' }),
       h('b', { text: '.' }),
       h('span', { text: stage + ' The bot’s original rationale is preserved below.' })
     ]));
@@ -459,7 +448,7 @@
     var kids = [];
     if (id.why_held) {
       kids.push(h('p', { class: 'why' }, [
-        h('b', { text: (id.why_label || 'Why it’s borderline') + ' · ' }),
+        h('b', { text: (id.why_label || 'Why this is a close call') + ' · ' }),
         id.why_held
       ]));
     }
@@ -470,30 +459,46 @@
     }
     return sec(id.heading, h('div', { class: 'identify' }, kids));
   }
-  function drawerRevised(r) {
-    var kids = [];
-    var decisionKids = [decisionBox(state.view === 'revised' ? 'Bot Decision' : 'Recommendation', r)];
+  function verdictBlock(r) {
+    var rec = recKind(r);
+    var kind = rec === 'Approved' ? 'approve' : rec === 'Denied' ? 'deny' : 'none';
+    var badges = [];
+    if (r.endorsed_override && rec === 'Approved') badges.push(h('span', { class: 'auto endorsed', title: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead', text: 'ENDORSED → QUALIFIED LEAD' }));
+    else if (r.auto_approve && rec === 'Approved') badges.push(h('span', { class: 'auto', text: 'AUTO' }));
+    else if (r.pac_override && rec === 'Approved') badges.push(h('span', { class: 'auto override', text: 'PAC OVERRIDE' }));
+    if (r.easy_label) badges.push(easyPill(r));
+    var conf = r.confidence === null || r.confidence === undefined ? '' : r.confidence + '%';
+    var kids = [
+      h('div', { class: 'vline' }, [
+        h('span', { class: 'vlabel', text: 'Decision' }),
+        decisionPill(rec),
+        conf ? h('span', { class: 'vconf' }, [h('b', { text: conf }), ' confidence']) : null
+      ].concat(badges).filter(Boolean))
+    ];
     if (state.view === 'revised') {
-      decisionKids.push(h('div', { class: 'box' }, [
-        h('div', { class: 't', text: 'PAC Decision' }),
-        h('div', null, [pacCell(r)]),
-        h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
-          lanePill(r.lane, r.lane_tooltip || r.lane_reason),
-          r.pac_match ? h('span', { class: 'chip ' + (r.pac_match === 'Match' ? 'green' : 'red'), style: 'margin-left:8px', text: r.pac_match }) : null
-        ].filter(Boolean)),
-        r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null
-      ].filter(Boolean)));
-    } else {
-      decisionKids.push(h('div', { class: 'box' }, [
-        h('div', { class: 't', text: 'Lane' }),
-        h('div', null, [lanePill(r.lane, r.lane_tooltip || r.lane_reason)]),
-        r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null,
-        h('div', { class: 'cf', style: 'font-size:14px;margin-top:12px' }, [
-          boolPill(r.auto_approve, 'Auto-Approve Ready', 'Not auto-approve ready')
-        ])
+      kids.push(h('div', { class: 'vline vpac' }, [
+        h('span', { class: 'vlabel', text: 'PAC Decision' }),
+        pacCell(r),
+        r.pac_match ? h('span', { class: 'chip ' + (r.pac_match === 'Match' ? 'green' : 'red'), text: r.pac_match === 'Match' ? 'Same as Decision' : 'Differs from Decision' }) : null
       ].filter(Boolean)));
     }
-    kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
+    return h('div', { class: 'verdict ' + kind }, kids);
+  }
+  function drawerRevised(r) {
+    var kids = [verdictBlock(r)];
+    var routeKids = [h('div', { class: 'box' }, [
+      h('div', { class: 't', text: 'Lane — routing only, not a decision' }),
+      h('div', null, [r.lane ? lanePill(r.lane, r.lane_tooltip || r.lane_reason) : h('span', { class: 'muted', text: 'No routing lane' })]),
+      r.lane_reason ? h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: r.lane_reason }) : null
+    ].filter(Boolean))];
+    if (state.view !== 'revised') {
+      routeKids.push(h('div', { class: 'box' }, [
+        h('div', { class: 't', text: 'Auto-Approve gate' }),
+        h('div', null, [boolPill(r.auto_approve, 'Passed', 'Not passed')]),
+        h('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px;line-height:1.45', text: 'A check that all 10 gates pass for the AUTO label. It is not the decision; the decision is shown above.' })
+      ]));
+    }
+    kids.push(sec('Routing & gate', h('div', { class: 'compare' }, routeKids)));
     var dsec = docSec(r);
     if (dsec) kids.push(dsec);
     var wsec = wealthSec(r);
@@ -564,15 +569,15 @@
     ],
     dims: [['Community Contribution', 25], ['Influence', 25], ['Network', 18], ['Business Impact', 17], ['Experience', 15]],
     rules: [
-      ['Client acquisition & athlete-facing practitioners', 'Lean Decline (Borderline) unless an established C-suite / partner with clear scale and give-first commitments.'],
-      ['Owners & founders', 'Auto-eligible only with a C-suite title (e.g. Founder & CEO) on a company domain and no small / early-stage signal. Owner or Founder alone is a Borderline call (approve or deny on the evidence) with company size or revenue to confirm on the call.'],
-      ['Seniority floor', 'Manager, Coordinator, Associate and PM titles lean Decline without P&L, a referral, or a senior LinkedIn role. Students always Decline.'],
-      ['Thin info', 'Never approve on a company name alone. A blank title caps confidence at 55% Borderline, but the call still picks a lean: approve or deny.'],
+      ['Client acquisition & athlete-facing practitioners', 'Deny unless an established C-suite / partner with clear scale and give-first commitments.'],
+      ['Owners & founders', 'Auto-eligible only with a C-suite title (e.g. Founder & CEO) on a company domain and no small / early-stage signal. Owner or Founder alone is a close call (approve or deny on the evidence) with company size or revenue to confirm on the call.'],
+      ['Seniority floor', 'Manager, Coordinator, Associate and PM titles are a Deny without P&L, a referral, or a senior LinkedIn role. Students always Decline.'],
+      ['Thin info', 'Never approve on a company name alone. A blank title caps confidence at 55%, but the decision is still approve or deny.'],
       ['Contribution', 'A missing answer is neutral (settle it on the call), but one-word or self-serving answers ("networking", "exposure") are weak intent.'],
       ['Athlete routing first', 'Current / former pro, Olympian or national-team athletes route to Athlete / Signature review first. Amateur sport (e.g. inter-county GAA) does not.'],
       ['Already-advanced relationship records', 'Outbound / relationship records that have already advanced on the Deal Board are excluded from evaluation. They are not rescored in Unreviewed or All Decisions.'],
       ['Full referral & endorsement reading', 'Read endorsed_by, referral_name, exec_circle_origin, the endorsement question and endorsement_code_submitted across the deal and all associated contacts. endorsement_code_issued is the member’s own code and does not count as an endorsement.'],
-      ['Endorsed → Qualified Lead', 'Anyone with a named endorser goes straight to Qualified Lead: approve (firm), overriding fit scoring and any deny, including Borderline, Watch Category and Athlete Routing calls. The lane pill stays, a code/name mismatch is shown as context, and the original fit rationale is kept in the drawer. Only Stay Away / Do NOT Solicit overrides an endorsement.'],
+      ['Endorsed → Qualified Lead', 'Anyone with a named endorser goes straight to Qualified Lead: approve (firm), overriding fit scoring and any deny, including close calls, Watch Category and Athlete Routing. The lane pill stays, a code/name mismatch is shown as context, and the original fit rationale is kept in the drawer. Only Stay Away / Do NOT Solicit overrides an endorsement.'],
       ['Stay-away list', 'Anyone in Stay Away or Do NOT Solicit is declined.'],
       ['Fit-only LinkedIn / web enrichment & contact notes', 'Enrich blank, stale or below-floor titles from LinkedIn / web strictly for role and scale. Never use post-decision notes as fit evidence. Contact or LinkedIn discrepancies are logged as lightweight informational notes in the detail drawer; they do not block a fit pre-approval, because PAC’s PCFI identity check verifies identity downstream.']
     ],
@@ -604,7 +609,7 @@
       h('div', { class: 'mq' }, METHOD.questions.map(function (q, i) {
         return h('div', { class: 'mqi' }, [h('span', { class: 'mnum', text: String(i + 1) }), h('div', null, [h('b', { text: q[0] }), h('p', { text: q[1] })])]);
       })),
-      h('p', { class: 'mnote', text: 'PACExecApproval is a fit pre-approval step. It scores whether someone can create real opportunities and will give first. Already-advanced outbound / relationship records are excluded from evaluation because they have already moved forward on the Deal Board. The Lane column shows only the routing categories defined in PAC’s Executive Circle Qualification Framework — Watch Categories and Athletes and Former Athletes — with the specific reason in the row tooltip and the detail drawer. Other rows have no lane pill. Pre-approved applicants then go through PAC’s downstream PCFI identity check and the team background check. Contact or LinkedIn discrepancies are noted for that later step; they do not block a fit pre-approval. No background or conduct checks are part of scoring here.' })
+      h('p', { class: 'mnote', text: 'PACExecApproval is a fit pre-approval step. It scores whether someone can create real opportunities and will give first. Already-advanced outbound / relationship records are excluded from evaluation because they have already moved forward on the Deal Board. The Lane (routing) column shows only the routing categories defined in PAC’s Executive Circle Qualification Framework — Watch Categories and Athletes and Former Athletes — with the specific reason in the row tooltip and the detail drawer. A lane tells the team where to route the applicant; it is never the decision. The Decision column (APPROVE or DENY) is the decision. Other rows have no lane pill. Pre-approved applicants then go through PAC’s downstream PCFI identity check and the team background check. Contact or LinkedIn discrepancies are noted for that later step; they do not block a fit pre-approval. No background or conduct checks are part of scoring here.' })
     ]));
     m.appendChild(mCard('5 weighted dimensions', [h('div', { class: 'mdims' }, METHOD.dims.map(function (d) {
       return h('div', { class: 'mdim' }, [
@@ -621,7 +626,7 @@
         return h('div', { class: 'gate pass' }, [h('span', { class: 'gi', text: '\u2713' }), h('span', null, [h('span', { class: 'gn', text: 'G' + (i + 1) + ' ' }), g])]);
       }))
     ]));
-    m.appendChild(mCard('Framework routing categories', [h('div', { class: 'mlanes' }, METHOD.lanes.map(function (l) {
+    m.appendChild(mCard('Framework routing lanes (routing only, not decisions)', [h('div', { class: 'mlanes' }, METHOD.lanes.map(function (l) {
       return h('div', { class: 'mlane' }, [h('span', { class: 'pill lane ' + l[1], text: l[0] }), h('div', null, [h('b', { text: l[2] }), h('p', { text: l[3] })])]);
     }))]));
     m.appendChild(mCard('Watch Category — filter-line call before approval', [
@@ -636,12 +641,12 @@
       h('p', { class: 'mnote', text: 'The drawer adds applicant-specific items where the record supports them, such as company scale, seniority, or a personal email with the title taken from the application answer.' })
     ], 'wide'));
     m.appendChild(mCard('Auto calls and framework wording', [
-      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Only obvious calls get a label: AUTO DENY or AUTO APPROVE. Every other applicant has no label, including firm denies that are not obvious and all close calls. A label never changes the approve or deny call.' }),
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Only obvious calls get a label: AUTO DENY or AUTO APPROVE. Every other applicant has no label, including firm denies that are not obvious and all close calls. A label never changes the decision.' }),
       h('p', { class: 'mnote', text: 'AUTO APPROVE is a judgement label for an obvious approve. It is separate from the AUTO pill and Auto-Approve Ready, which mean all 10 gates in the shadow-mode Auto-Approve Ready gate passed.' }),
       h('p', { class: 'mnote', text: 'The drawer’s “What the framework says” section quotes the PAC Executive Circle Qualification Framework word for word: the Decline standard, the red flags (selling to athletes, cannot name a contribution), the athlete-membership rule, or the unclear-founder case, whichever actually fits the applicant.' })
     ], 'wide'));
-    m.appendChild(mCard('Recommendations are binary', [
-      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary recommendation: approve or deny. There is no request more_info outcome. Close calls are not tagged on the dashboard; the confidence % shows how sure the call is, and a blank title caps confidence at 55% but still picks a lean. When the bot leaned deny on a borderline case and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
+    m.appendChild(mCard('Decisions are binary', [
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary decision: APPROVE or DENY. There is no request more_info outcome. Close calls are not tagged on the dashboard; the confidence % shows how sure the decision is, and a blank title caps confidence at 55% but the decision is still approve or deny. When the bot decided deny and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
       h('p', { class: 'mnote', text: 'Company market cap (public companies) or best public scale signal (private companies), and a net-worth estimate only where a real public source exists, are shown in the drawer as context for Business Impact and Influence. Wealth alone is never the reason to approve, and no number is ever inferred from a title.' }),
       h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {
         return h('div', { class: 'mlane' }, [

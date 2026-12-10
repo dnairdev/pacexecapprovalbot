@@ -516,17 +516,16 @@ function identifyDecision(r) {
   if (!base) return null;
   if (!isBorderline(r)) return base;
   const close = buildMoreInfo(r);
-  const lean = rec === 'Approved' ? 'approve' : 'deny';
   let why = s(close.why_held);
   if (!why) {
     why = rec === 'Approved'
-      ? 'The credential clears the bar, but scale or authority is not fully confirmed, so this is a borderline approve.'
-      : 'There is some credential signal, but not enough confirmed executive scale or authority for the Circle, so this is a borderline deny.';
+      ? 'The credential clears the bar, but scale or authority is not fully confirmed, so the decision is approve.'
+      : 'There is some credential signal, but not enough confirmed executive scale or authority for the Circle, so the decision is deny.';
   }
-  if (!statedTitle(r) && !/title/i.test(why)) why += ' The title field was blank, which keeps this borderline.';
+  if (!statedTitle(r) && !/title/i.test(why)) why += ' The title field was blank, which is why this is a close call.';
   return {
-    heading: `${base.heading} (borderline ${lean})`,
-    why_label: 'Why it’s borderline',
+    heading: base.heading,
+    why_label: 'Why this is a close call',
     why_held: why,
     points: base.points,
     confirm: (close.points || []).slice(0, 4),
