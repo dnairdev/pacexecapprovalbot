@@ -354,3 +354,14 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .wealth .wsrc { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
 .wealth .wsrc a { font-size: 12px; overflow-wrap: anywhere; }
 .wealth .wnote { font-size: 12px; margin-top: 6px; }
+
+.easy { display: inline-block; white-space: nowrap; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid transparent; }
+.easy.deny { color: #fca5a5; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.4); }
+.easy.ok { color: #86efac; background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.4); }
+.docbox { border: 1px solid #27272a; border-radius: 10px; padding: 12px 14px; background: #111113; }
+.docbox .easy-line { margin-bottom: 10px; font-size: 13px; }
+.docbox .easy-line .easy { margin-right: 8px; font-size: 11px; }
+.docq { margin: 0 0 10px; padding: 6px 0 6px 12px; border-left: 3px solid #52525b; font-size: 13.5px; line-height: 1.5; color: #e4e4e7; }
+.docq p { margin: 0; }
+.docq .docq-src { margin-top: 4px; font-size: 11.5px; color: #a1a1aa; }
+.docbox .wnote { font-size: 12px; margin-top: 4px; }

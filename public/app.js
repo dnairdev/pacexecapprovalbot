@@ -92,8 +92,28 @@
     else if (r.pac_override && rec === 'Approved') kids.push(h('span', { class: 'auto override', title: 'Approved by the PAC team on the deal board — overrides the bot’s borderline deny', text: 'PAC OVERRIDE' }));
     else if (r.borderline) kids.push(h('span', { class: 'auto borderline', title: 'Close call — the drawer explains why it is borderline', text: 'BORDERLINE' }));
     var wrap = h('div', { class: 'recwrap' }, kids);
-    if (!r.call_outlook) return wrap;
-    return h('div', { class: 'recstack' }, [wrap, outlookTag(r)]);
+    var extra = [];
+    if (r.easy_label) extra.push(easyPill(r));
+    if (r.call_outlook) extra.push(outlookTag(r));
+    if (!extra.length) return wrap;
+    return h('div', { class: 'recstack' }, [wrap].concat(extra));
+  }
+  function easyPill(r) {
+    return h('span', { class: 'easy ' + (r.easy_label === 'Easy Approve' ? 'ok' : 'deny'), title: r.easy_label + ' — an obvious call; the drawer shows the framework wording behind it', text: r.easy_label.toUpperCase() });
+  }
+  function docSec(r) {
+    var qs = r.doc_quotes || [];
+    if (!qs.length) return null;
+    var kids = [];
+    if (r.easy_label) kids.push(h('div', { class: 'easy-line' }, [easyPill(r), h('span', { class: 'ol-text', text: r.easy_label === 'Easy Approve' ? 'An obvious approve under the framework.' : 'An obvious deny under the framework.' })]));
+    qs.forEach(function (q) {
+      kids.push(h('blockquote', { class: 'docq' }, [
+        h('p', { text: q.text }),
+        q.section ? h('div', { class: 'docq-src', text: 'PAC Executive Circle Qualification Framework · ' + q.section }) : null
+      ].filter(Boolean)));
+    });
+    kids.push(h('div', { class: 'muted wnote', text: 'Exact wording from the framework doc. The approve or deny call itself is unchanged.' }));
+    return sec('What the framework says', h('div', { class: 'docbox' }, kids));
   }
   function outlookClass(o) {
     return o === 'Approve once confirmed' ? 'ok' : o === 'Could flip to approve' ? 'flip' : 'stay';
@@ -233,6 +253,7 @@
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
         { value: 'endorsed', text: 'Endorsed → Qualified Lead' }, { value: 'borderline', text: 'Borderline (close call)' },
+        { value: 'easy_any', text: 'Easy calls (any)' }, { value: 'easy_deny', text: 'Easy Deny' }, { value: 'easy_approve', text: 'Easy Approve' },
         { value: 'outlook_any', text: 'Call outlook: any' }, { value: 'outlook_approve', text: 'Outlook: Approve once confirmed' },
         { value: 'outlook_flip', text: 'Outlook: Could flip to approve' }, { value: 'outlook_deny', text: 'Outlook: Likely stays deny' },
         { value: 'flagged', text: 'Contact Note' }, { value: 'title_enriched', text: 'Title Enriched' }
@@ -490,6 +511,8 @@
       ]));
     }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
+    var dsec = docSec(r);
+    if (dsec) kids.push(dsec);
     var wsec = wealthSec(r);
     if (wsec) kids.push(wsec);
     var enSec = endorsedSec(r);
@@ -629,6 +652,10 @@
         'Agents and representation: certification status (e.g. NFLPA or state NIL registration).'
       ].map(function (x) { return h('li', { text: x }); })),
       h('p', { class: 'mnote', text: 'The drawer adds applicant-specific items where the record supports them, such as company scale, seniority, or a personal email with the title taken from the application answer.' })
+    ], 'wide'));
+    m.appendChild(mCard('Easy calls and framework wording', [
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Only obvious calls get a label: EASY DENY or EASY APPROVE. Every other applicant has no label, including firm denies that are not obvious and all borderline calls. A label never changes the approve or deny call.' }),
+      h('p', { class: 'mnote', text: 'The drawer’s “What the framework says” section quotes the PAC Executive Circle Qualification Framework word for word: the Decline standard, the red flags (selling to athletes, cannot name a contribution), the athlete-membership rule, or the unclear-founder case, whichever actually fits the applicant.' })
     ], 'wide'));
     m.appendChild(mCard('Recommendations are binary', [
       h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary recommendation: approve or deny. There is no request more_info outcome. Borderline is a confidence tag (BORDERLINE) on close calls, not a separate decision; a blank title caps confidence at 55% Borderline but still picks a lean. When the bot leaned deny on a borderline case and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
