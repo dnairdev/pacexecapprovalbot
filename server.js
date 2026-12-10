@@ -6,6 +6,7 @@ const path = require('path');
 const express = require('express');
 const { parse } = require('csv-parse/sync');
 const { identifyDecision, watchFilterLine, watchTooltip } = require('./identify');
+const { deriveDecisionReason, reasonKey, BANNED: REASON_BANNED } = require('./reasons');
 
 // ---------------------------------------------------------------------------
 // Configuration (fail closed)
@@ -220,7 +221,12 @@ function isWatchLane(r) {
 
 function displayLane(r) {
   // Doc-defined routing only. Stay Away / Do NOT Solicit is a deal-board stage and a red flag, not a lane.
-  if (isAthleteLane(r)) return 'ATHLETE ROUTING';
+  // ATHLETE ROUTING is shown only when the applicant is confirmed to be a current or former PROFESSIONAL athlete.
+  // That confirmation is a per-person verified flag in the data file (athlete_pro_verified = Yes, with the evidence
+  // in athlete_pro_evidence). An upstream "Human Review (Athlete Routing)" tag, a bio keyword, or an athlete
+  // answer is only a candidate: without the verified flag there is no pill, and the row is not re-routed to Watch.
+  if (r.athlete_pro_verified) return 'ATHLETE ROUTING';
+  if (isAthleteLane(r)) return '';
   if (isWatchLane(r)) return 'WATCH CATEGORY';
   return '';
 }
@@ -236,6 +242,7 @@ function laneReason(r) {
     return 'Watch category — filter-line conversation before approval';
   }
   if (lane === 'ATHLETE ROUTING') {
+    if (r.athlete_pro_evidence) return `Confirmed professional athlete — ${r.athlete_pro_evidence}; directed to Athlete / Signature membership review first`;
     if (/olympian|\boly\b/i.test(blob)) return 'Olympian — directed to Athlete / Signature membership review first';
     if (/national-team|national team/i.test(blob)) return 'National-team athlete — directed to Athlete / Signature membership review first';
     if (/former pro|ex-pro|retired athlete|retired /i.test(blob)) return 'Former professional athlete — may choose Executive Circle or Signature membership';
@@ -289,6 +296,8 @@ function loadAll() {
       old_strength: s(r.old_strength),
       old_confidence: num(r.old_confidence_pct),
       reason: s(r.revised_reason),
+      athlete_pro_verified: /^(yes|y|true)$/i.test(s(r.athlete_pro_verified)),
+      athlete_pro_evidence: s(r.athlete_pro_evidence),
       gates: gateBreakdown(r.gate_criteria_failed),
       gates_failed_count: gateBreakdown(r.gate_criteria_failed).filter((g) => !g.pass).length,
       // enrichment from the calibration audit when the deal appears there
@@ -379,6 +388,16 @@ function loadAll() {
     }
   }
 
+  // Plain-English reason shown next to every decision. The data file's decision_reason column is used when it was
+  // written for the same outcome (decision_reason_key); a blank, stale or hedging-worded value is re-derived.
+  for (const row of revised) {
+    const raw = rawById.get(row.deal_id) || {};
+    const stored = s(raw.decision_reason);
+    const key = s(raw.decision_reason_key);
+    const usable = stored && (!key || key === reasonKey(row)) && !REASON_BANNED.test(stored);
+    row.decision_reason = usable ? stored : deriveDecisionReason(row);
+  }
+
   const unreviewed = revised.filter((r) => r.stage === 'App Submitted');
 
   return {
@@ -395,9 +414,9 @@ const DATA = loadAll();
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
-  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['easy_label', 'Auto Label'], ['confidence', 'Confidence %'],
+  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['decision_reason', 'Decision Reason'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['easy_label', 'Auto Label'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
-  ['reason', 'Reason'],
+  ['reason', 'Scoring Notes'], ['athlete_pro_evidence', 'Athlete Pro Evidence'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
   ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Contact Note'],
   ['enrichment_notes', 'Enrichment Notes'],
@@ -414,7 +433,7 @@ const LANES = [
 ];
 
 function searchText(r) {
-  return [r.name, r.email, r.organization, r.title, r.deal_id, r.reason, r.lane, r.referrer, r.linkedin_title, r.pac_decision]
+  return [r.name, r.email, r.organization, r.title, r.deal_id, r.reason, r.decision_reason, r.lane, r.referrer, r.linkedin_title, r.pac_decision]
     .join(' ').toLowerCase();
 }
 for (const v of Object.values(VIEWS)) for (const r of v.rows) Object.defineProperty(r, '_q', { value: searchText(r), enumerable: false });

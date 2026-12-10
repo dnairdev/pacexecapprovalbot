@@ -139,15 +139,19 @@
     ]);
   }
   function confCell(r) { return h('div', { class: 'conf', text: pctText(r.confidence) }); }
+  function reasonCell(r) {
+    return h('div', { class: 'reason-cell', title: r.decision_reason || '', text: r.decision_reason || '—' });
+  }
   function laneCell(r) { return lanePill(r.lane, r.lane_tooltip || r.lane_reason); }
 
   var queueCols = [
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
     { label: 'Applicant', td: 'col-who', render: applicantCell },
-    { label: 'Decision', td: 'col-rec', w: '190px', title: 'The bot’s decision: APPROVE or DENY', render: recCell },
-    { label: 'Lane (routing)', td: 'col-lane', w: '160px', title: 'Routing lane, not a decision', render: laneCell },
-    { label: 'Confidence', td: 'col-conf', w: '105px', render: confCell },
-    { label: 'PAC Decision', td: 'col-pac', w: '120px', title: 'What the PAC team decided on the deal board', render: pacCell }
+    { label: 'Decision', td: 'col-rec', w: '150px', title: 'The bot’s decision: APPROVE or DENY', render: recCell },
+    { label: 'Reason', td: 'col-reason', w: '330px', title: 'Why the decision is APPROVE or DENY, in plain words', render: reasonCell },
+    { label: 'Lane (routing)', td: 'col-lane', w: '135px', title: 'Routing lane, not a decision', render: laneCell },
+    { label: 'Confidence', td: 'col-conf', w: '90px', render: confCell },
+    { label: 'PAC Decision', td: 'col-pac', w: '100px', title: 'What the PAC team decided on the deal board', render: pacCell }
   ];
   var unreviewedCols = queueCols;
   var allDecisionCols = queueCols;
@@ -486,6 +490,13 @@
   }
   function drawerRevised(r) {
     var kids = [verdictBlock(r)];
+    if (r.decision_reason) {
+      var isApprove = recKind(r) === 'Approved';
+      kids.push(h('div', { class: 'why-reason ' + (isApprove ? 'approve' : 'deny') }, [
+        h('div', { class: 'why-reason-t', text: isApprove ? 'Why APPROVE' : 'Why DENY' }),
+        h('p', { class: 'why-reason-p', text: r.decision_reason })
+      ]));
+    }
     var routeKids = [h('div', { class: 'box' }, [
       h('div', { class: 't', text: 'Lane — routing only, not a decision' }),
       h('div', null, [r.lane ? lanePill(r.lane, r.lane_tooltip || r.lane_reason) : h('span', { class: 'muted', text: 'No routing lane' })]),
@@ -574,7 +585,7 @@
       ['Seniority floor', 'Manager, Coordinator, Associate and PM titles are a Deny without P&L, a referral, or a senior LinkedIn role. Students always Decline.'],
       ['Thin info', 'Never approve on a company name alone. A blank title caps confidence at 55%, but the decision is still approve or deny.'],
       ['Contribution', 'A missing answer is neutral (settle it on the call), but one-word or self-serving answers ("networking", "exposure") are weak intent.'],
-      ['Athlete routing first', 'Current / former pro, Olympian or national-team athletes route to Athlete / Signature review first. Amateur sport (e.g. inter-county GAA) does not.'],
+      ['Athlete routing first', 'Athlete Routing is shown only when the applicant is confirmed to be a current or former professional athlete (for example a professional-league player, an Olympian or a pro world champion). Amateur, college, competitive-only or national-team-only athletes, people who manage or represent athletes, and unverified athlete claims do not get the pill. Each pill is backed by a verified flag and a one-line source note in the data.'],
       ['Already-advanced relationship records', 'Outbound / relationship records that have already advanced on the Deal Board are excluded from evaluation. They are not rescored in Unreviewed or All Decisions.'],
       ['Full referral & endorsement reading', 'Read endorsed_by, referral_name, exec_circle_origin, the endorsement question and endorsement_code_submitted across the deal and all associated contacts. endorsement_code_issued is the member’s own code and does not count as an endorsement.'],
       ['Endorsed → Qualified Lead', 'Anyone with a named endorser goes straight to Qualified Lead: approve (firm), overriding fit scoring and any deny, including close calls, Watch Category and Athlete Routing. The lane pill stays, a code/name mismatch is shown as context, and the original fit rationale is kept in the drawer. Only Stay Away / Do NOT Solicit overrides an endorsement.'],
@@ -587,7 +598,7 @@
       'Sufficient information on the record', 'Not stay-away, do-not-solicit or a duplicate'],
     lanes: [
       ['WATCH CATEGORY', 'peri', 'Watch Categories', 'From the PAC Executive Circle Qualification Framework: “Wealth managers, financial advisors, insurance professionals, agents, and real estate professionals are scored like every other candidate… every candidate in these categories gets the filter-line conversation with a membership manager before approval, even if they meet an approval credential.” The specific watch category is shown in the row tooltip and the detail drawer.'],
-      ['ATHLETE ROUTING', 'peri', 'Athletes and Former Athletes', 'From the Framework section “Athletes and Former Athletes”: someone who qualifies for PAC athlete membership but not the Circle “is directed to athlete membership”; someone who qualifies for both “may choose either Executive Circle or Signature membership.” The specific athlete rule is shown in the row tooltip and the detail drawer. Stay Away / Do NOT Solicit is a deal-board stage and a red flag in the Framework, not a lane.']
+      ['ATHLETE ROUTING', 'peri', 'Athletes and Former Athletes', 'Shown only for applicants confirmed to be current or former professional athletes. From the Framework section “Athletes and Former Athletes”: someone who qualifies for PAC athlete membership but not the Circle “is directed to athlete membership”; someone who qualifies for both “may choose either Executive Circle or Signature membership.” The specific athlete rule is shown in the row tooltip and the detail drawer. Stay Away / Do NOT Solicit is a deal-board stage and a red flag in the Framework, not a lane.']
     ],
     recs: [
       ['approve', 'approve', 'Firm Approve at 80–95% confidence when a C-suite, President, Founder & CEO, Partner/MD/GP, SVP/EVP, Executive Director, or VP/Director role is clear on the board or verified on LinkedIn, with no watch-category or unconfirmed-scale flag. Contact or LinkedIn discrepancies do not block pre-approval. AUTO appears only when all 10 Auto-Approve Ready gates pass (shadow mode).'],
