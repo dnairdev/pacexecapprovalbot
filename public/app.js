@@ -90,22 +90,20 @@
     if (r.endorsed_override && rec === 'Approved') kids.push(h('span', { class: 'auto endorsed', title: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead', text: 'ENDORSED' }));
     else if (r.auto_approve && rec === 'Approved') kids.push(h('span', { class: 'auto', text: 'AUTO' }));
     else if (r.pac_override && rec === 'Approved') kids.push(h('span', { class: 'auto override', title: 'Approved by the PAC team on the deal board — overrides the bot’s borderline deny', text: 'PAC OVERRIDE' }));
-    else if (r.borderline) kids.push(h('span', { class: 'auto borderline', title: 'Close call — the drawer explains why it is borderline', text: 'BORDERLINE' }));
     var wrap = h('div', { class: 'recwrap' }, kids);
     var extra = [];
     if (r.easy_label) extra.push(easyPill(r));
-    if (r.call_outlook) extra.push(outlookTag(r));
     if (!extra.length) return wrap;
     return h('div', { class: 'recstack' }, [wrap].concat(extra));
   }
   function easyPill(r) {
-    return h('span', { class: 'easy ' + (r.easy_label === 'Easy Approve' ? 'ok' : 'deny'), title: r.easy_label + ' — an obvious call; the drawer shows the framework wording behind it', text: r.easy_label.toUpperCase() });
+    return h('span', { class: 'easy ' + (r.easy_label === 'Auto Approve' ? 'ok' : 'deny'), title: r.easy_label + ' — an obvious call; the drawer shows the framework wording behind it. Separate from the AUTO / Auto-Approve Ready gate.', text: r.easy_label.toUpperCase() });
   }
   function docSec(r) {
     var qs = r.doc_quotes || [];
     if (!qs.length) return null;
     var kids = [];
-    if (r.easy_label) kids.push(h('div', { class: 'easy-line' }, [easyPill(r), h('span', { class: 'ol-text', text: r.easy_label === 'Easy Approve' ? 'An obvious approve under the framework.' : 'An obvious deny under the framework.' })]));
+    if (r.easy_label) kids.push(h('div', { class: 'easy-line' }, [easyPill(r), h('span', { class: 'ol-text', text: r.easy_label === 'Auto Approve' ? 'An obvious approve under the framework.' : 'An obvious deny under the framework.' })]));
     qs.forEach(function (q) {
       kids.push(h('blockquote', { class: 'docq' }, [
         h('p', { text: q.text }),
@@ -114,12 +112,6 @@
     });
     kids.push(h('div', { class: 'muted wnote', text: 'Exact wording from the framework doc. The approve or deny call itself is unchanged.' }));
     return sec('What the framework says', h('div', { class: 'docbox' }, kids));
-  }
-  function outlookClass(o) {
-    return o === 'Approve once confirmed' ? 'ok' : o === 'Could flip to approve' ? 'flip' : 'stay';
-  }
-  function outlookTag(r) {
-    return h('span', { class: 'outlook ' + outlookClass(r.call_outlook), title: 'If the call / checks pass: ' + r.call_outlook + (r.call_outlook_note ? ' — ' + r.call_outlook_note : ''), text: r.call_outlook });
   }
   function pacValue(r) {
     if (r.pac_decision) return r.pac_decision;
@@ -252,10 +244,8 @@
       if (name === 'match') node = sel('match', 'Bot vs PAC: any', [{ value: 'Match', text: 'Match' }, { value: 'Diff', text: 'Diff' }], v);
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
-        { value: 'endorsed', text: 'Endorsed → Qualified Lead' }, { value: 'borderline', text: 'Borderline (close call)' },
-        { value: 'easy_any', text: 'Easy calls (any)' }, { value: 'easy_deny', text: 'Easy Deny' }, { value: 'easy_approve', text: 'Easy Approve' },
-        { value: 'outlook_any', text: 'Call outlook: any' }, { value: 'outlook_approve', text: 'Outlook: Approve once confirmed' },
-        { value: 'outlook_flip', text: 'Outlook: Could flip to approve' }, { value: 'outlook_deny', text: 'Outlook: Likely stays deny' },
+        { value: 'endorsed', text: 'Endorsed → Qualified Lead' },
+        { value: 'autolabel_any', text: 'Auto calls (any)' }, { value: 'autolabel_deny', text: 'Auto Deny' }, { value: 'autolabel_approve', text: 'Auto Approve' },
         { value: 'flagged', text: 'Contact Note' }, { value: 'title_enriched', text: 'Title Enriched' }
       ], v);
       if (node) tb.appendChild(node);
@@ -361,7 +351,7 @@
         r.endorsed_override && rec === 'Approved' ? h('span', { class: 'auto endorsed', title: 'Endorsed by ' + (r.endorser || 'a named endorser') + ' — goes straight to Qualified Lead', text: 'ENDORSED → QUALIFIED LEAD' }) : null,
         r.auto_approve && rec === 'Approved' && !r.endorsed_override ? h('span', { class: 'auto', text: 'AUTO' }) : null,
         r.pac_override && rec === 'Approved' ? h('span', { class: 'auto override', text: 'PAC OVERRIDE' }) : null,
-        r.borderline && !r.pac_override && !r.endorsed_override ? h('span', { class: 'auto borderline', text: 'BORDERLINE' }) : null].filter(Boolean)),
+].filter(Boolean)),
       h('div', { class: 'cf' }, [r.confidence === null || r.confidence === undefined ? '—' : r.confidence + '%', h('small', { text: ' confidence' })])
     ]);
   }
@@ -503,13 +493,6 @@
         ])
       ].filter(Boolean)));
     }
-    if (r.call_outlook) {
-      kids.push(h('div', { class: 'outlook-line ' + outlookClass(r.call_outlook) }, [
-        h('span', { class: 'outlook ' + outlookClass(r.call_outlook), text: r.call_outlook }),
-        h('span', { class: 'ol-text' }, [h('b', { text: 'If the call / checks pass · ' }), r.call_outlook_note || (r.call_outlook === 'Likely stays deny' ? 'No call expected to change the fit call.' : 'See what to confirm below.')]),
-        h('div', { class: 'muted ol-sub', text: 'The ' + (recKind(r) === 'Approved' ? 'approve' : 'deny') + ' call itself is unchanged; this is the outlook for the close call.' })
-      ]));
-    }
     kids.push(sec('Decision', h('div', { class: 'compare' }, decisionKids)));
     var dsec = docSec(r);
     if (dsec) kids.push(dsec);
@@ -603,8 +586,7 @@
     ],
     recs: [
       ['approve', 'approve', 'Firm Approve at 80–95% confidence when a C-suite, President, Founder & CEO, Partner/MD/GP, SVP/EVP, Executive Director, or VP/Director role is clear on the board or verified on LinkedIn, with no watch-category or unconfirmed-scale flag. Contact or LinkedIn discrepancies do not block pre-approval. AUTO appears only when all 10 Auto-Approve Ready gates pass (shadow mode).'],
-      ['deny', 'deny', 'Firm Deny at 80–95% confidence for Stay Away / Do NOT Solicit, students, athlete-facing practitioners without senior scale, junior or non-executive roles with no referral, and one-word or self-serving answers with no executive profile.'],
-      ['BORDERLINE', 'borderline-tag', 'Not a third outcome — a confidence tag on an approve or deny for close calls: watch categories with real seniority, solo or small founders with unconfirmed scale, athlete routing with no separate executive credential (leans deny), and blank or unclear titles. The drawer says why it is borderline and what to confirm on the call.']
+      ['deny', 'deny', 'Firm Deny at 80–95% confidence for Stay Away / Do NOT Solicit, students, athlete-facing practitioners without senior scale, junior or non-executive roles with no referral, and one-word or self-serving answers with no executive profile.']
     ],
     accuracy: [
       ['Old rules', '75.8%', '160 / 211 human decisions matched', ''],
@@ -653,14 +635,14 @@
       ].map(function (x) { return h('li', { text: x }); })),
       h('p', { class: 'mnote', text: 'The drawer adds applicant-specific items where the record supports them, such as company scale, seniority, or a personal email with the title taken from the application answer.' })
     ], 'wide'));
-    m.appendChild(mCard('Easy calls and framework wording', [
-      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Only obvious calls get a label: EASY DENY or EASY APPROVE. Every other applicant has no label, including firm denies that are not obvious and all borderline calls. A label never changes the approve or deny call.' }),
+    m.appendChild(mCard('Auto calls and framework wording', [
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Only obvious calls get a label: AUTO DENY or AUTO APPROVE. Every other applicant has no label, including firm denies that are not obvious and all close calls. A label never changes the approve or deny call.' }),
+      h('p', { class: 'mnote', text: 'AUTO APPROVE is a judgement label for an obvious approve. It is separate from the AUTO pill and Auto-Approve Ready, which mean all 10 gates in the shadow-mode Auto-Approve Ready gate passed.' }),
       h('p', { class: 'mnote', text: 'The drawer’s “What the framework says” section quotes the PAC Executive Circle Qualification Framework word for word: the Decline standard, the red flags (selling to athletes, cannot name a contribution), the athlete-membership rule, or the unclear-founder case, whichever actually fits the applicant.' })
     ], 'wide'));
     m.appendChild(mCard('Recommendations are binary', [
-      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary recommendation: approve or deny. There is no request more_info outcome. Borderline is a confidence tag (BORDERLINE) on close calls, not a separate decision; a blank title caps confidence at 55% Borderline but still picks a lean. When the bot leaned deny on a borderline case and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
+      h('p', { class: 'mnote', style: 'margin-top:0', text: 'Every evaluated applicant gets one binary recommendation: approve or deny. There is no request more_info outcome. Close calls are not tagged on the dashboard; the confidence % shows how sure the call is, and a blank title caps confidence at 55% but still picks a lean. When the bot leaned deny on a borderline case and the PAC team approved on the deal board, the dashboard shows approve (PAC OVERRIDE) and keeps the original rationale in the drawer; any other disagreement is simply a mismatch. Anyone with a named endorser is shown as approve (ENDORSED) and goes straight to Qualified Lead — unless they are in Stay Away / Do NOT Solicit.' }),
       h('p', { class: 'mnote', text: 'Company market cap (public companies) or best public scale signal (private companies), and a net-worth estimate only where a real public source exists, are shown in the drawer as context for Business Impact and Influence. Wealth alone is never the reason to approve, and no number is ever inferred from a title.' }),
-      h('p', { class: 'mnote', text: 'Call outlook tags on Pending borderline close calls show where the call is headed if the filter-line call or checks pass: Approve once confirmed (borderline approve), Could flip to approve (borderline deny the call could reverse), or Likely stays deny (borderline deny). They do not change the approve or deny call.' }),
       h('div', { class: 'mlanes', style: 'margin-top:12px' }, METHOD.recs.map(function (l) {
         return h('div', { class: 'mlane' }, [
           h('span', { class: 'pill rec ' + l[1], text: l[0] }),

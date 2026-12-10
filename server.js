@@ -79,11 +79,12 @@ function safeUrls(v) {
   return s(v).split(/\s*[;,]\s*|\s+/).map((u) => u.trim())
     .filter((u) => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i.test(u)).slice(0, 8);
 }
-// Easy-call label and the framework's own wording (CSV is the source; blank = no label / no quote).
-const EASY_LABELS = ['Easy Deny', 'Easy Approve'];
+// Auto Deny / Auto Approve label and the framework's own wording (CSV is the source; blank = no label / no quote).
+// Stored in the easy_label column; older values "Easy Deny"/"Easy Approve" map to the Auto names.
+const AUTO_LABEL_MAP = { 'auto deny': 'Auto Deny', 'easy deny': 'Auto Deny', 'auto approve': 'Auto Approve', 'easy approve': 'Auto Approve' };
 function docFields(r) {
-  const lab = s(r.easy_label);
-  const easy = EASY_LABELS.find((l) => l.toLowerCase() === lab.toLowerCase()) || '';
+  const lab = s(r.easy_label || r.auto_label).toLowerCase().replace(/[\s_-]+/g, ' ');
+  const easy = AUTO_LABEL_MAP[lab] || '';
   const quotes = s(r.doc_quote).split(/\s*\|\|\s*/).filter(Boolean).map((x) => {
     const i = x.indexOf(' :: ');
     return i < 0 ? { section: '', text: x } : { section: x.slice(0, i).trim(), text: x.slice(i + 4).trim() };
@@ -343,7 +344,7 @@ function loadAll() {
     row.call_outlook = '';
     row.call_outlook_note = '';
   }
-  // Easy labels only apply while a deal is still at App Submitted; a PAC decision makes the label moot.
+  // Auto labels only apply while a deal is still at App Submitted; a PAC decision makes the label moot.
   for (const row of revised) if (row.stage !== 'App Submitted') row.easy_label = '';
   const rawById = new Map(revisedRawEval.map((r) => [s(r.deal_id), r]));
   for (const row of revised) {
@@ -382,7 +383,7 @@ const DATA = loadAll();
 const REVISED_COLS = [
   ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
-  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['borderline', 'Borderline'], ['call_outlook', 'Call Outlook'], ['call_outlook_note', 'Call Outlook Note'], ['easy_label', 'Easy Label'], ['confidence', 'Confidence %'],
+  ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['easy_label', 'Auto Label'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
   ['reason', 'Reason'],
   ['referrer', 'Referrer / Endorser'], ['referral_source', 'Referral Source'], ['linkedin_url', 'LinkedIn URL'],
@@ -429,9 +430,9 @@ function applyFilters(viewKey, query) {
       if (en === 'enrich_changed' && !r.enrichment_changed) return false;
       if (en === 'endorsed' && !r.endorsed_override) return false;
       if (en === 'borderline' && !r.borderline) return false;
-      if (en === 'easy_any' && !r.easy_label) return false;
-      if (en === 'easy_deny' && r.easy_label !== 'Easy Deny') return false;
-      if (en === 'easy_approve' && r.easy_label !== 'Easy Approve') return false;
+      if ((en === 'autolabel_any' || en === 'easy_any') && !r.easy_label) return false;
+      if ((en === 'autolabel_deny' || en === 'easy_deny') && r.easy_label !== 'Auto Deny') return false;
+      if ((en === 'autolabel_approve' || en === 'easy_approve') && r.easy_label !== 'Auto Approve') return false;
       if (en === 'outlook_any' && !r.call_outlook) return false;
       if (en === 'outlook_approve' && r.call_outlook !== OUTLOOKS[0]) return false;
       if (en === 'outlook_flip' && r.call_outlook !== OUTLOOKS[1]) return false;
