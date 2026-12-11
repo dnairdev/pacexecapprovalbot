@@ -151,9 +151,9 @@
   var queueCols = [
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
     { label: 'Applicant', td: 'col-who', render: applicantCell },
-    { label: 'Industry', td: 'col-ind', w: '160px', title: 'The applicant’s industry, from their company and role', render: industryCell },
+    { label: 'Industry', td: 'col-ind', w: '190px', title: 'The applicant’s industry, from their company and role', render: industryCell },
     { label: 'Decision', td: 'col-rec', w: '150px', title: 'The bot’s decision: APPROVE or DENY', render: recCell },
-    { label: 'Reason', td: 'col-reason', w: '290px', title: 'Why the decision is APPROVE or DENY, in plain words', render: reasonCell },
+    { label: 'Reason', td: 'col-reason', w: '260px', title: 'Why the decision is APPROVE or DENY, in plain words', render: reasonCell },
     { label: 'Lane (routing)', td: 'col-lane', w: '135px', title: 'Routing lane, not a decision', render: laneCell },
     { label: 'Confidence', td: 'col-conf', w: '90px', render: confCell },
     { label: 'PAC Decision', td: 'col-pac', w: '100px', title: 'What the PAC team decided on the deal board', render: pacCell }
