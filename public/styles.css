@@ -129,6 +129,7 @@ table.data tbody tr:last-child td { border-bottom: 0; }
 table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); outline-offset: -1px; }
 .col-when { width: 85px; }
 .col-lane { width: 135px; }
+.col-ind { width: 160px; }
 .col-rec { width: 150px; }
 .col-conf { width: 90px; }
 .col-pac { width: 100px; }
@@ -217,6 +218,8 @@ table.data tbody tr:focus-visible { outline: 1px solid var(--border-active); out
 .recwrap .auto { margin-left: 0; }
 .recwrap .bl { margin-left: 8px; font-size: 10.5px; padding: 2px 9px; font-weight: 600; border-radius: 999px; background: #fef08a; color: #854d0e; }
 .chip { display: inline-flex; font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border-card); color: #a1a1aa; white-space: nowrap; }
+.chip.ind { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: #d4d4d8; background: #18181b; }
+.chip.ind.unk { color: #71717a; }
 .chip.green { color: #86efac; border-color: rgba(34, 197, 94, .35); }
 .chip.red { color: #fda4af; border-color: rgba(244, 63, 94, .35); }
 .chip.amber { color: #fde047; border-color: rgba(234, 179, 8, .35); }

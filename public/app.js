@@ -84,6 +84,10 @@
       h('div', { class: 'org', title: sub, text: sub || '—' })
     ]);
   }
+  function industryCell(r) {
+    var v = r.industry || 'Unknown';
+    return h('span', { class: 'chip ind' + (v === 'Unknown' ? ' unk' : ''), title: v, text: v });
+  }
   function recCell(r) {
     var rec = recKind(r);
     var kids = [decisionPill(rec)];
@@ -147,8 +151,9 @@
   var queueCols = [
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
     { label: 'Applicant', td: 'col-who', render: applicantCell },
+    { label: 'Industry', td: 'col-ind', w: '160px', title: 'The applicant’s industry, from their company and role', render: industryCell },
     { label: 'Decision', td: 'col-rec', w: '150px', title: 'The bot’s decision: APPROVE or DENY', render: recCell },
-    { label: 'Reason', td: 'col-reason', w: '330px', title: 'Why the decision is APPROVE or DENY, in plain words', render: reasonCell },
+    { label: 'Reason', td: 'col-reason', w: '290px', title: 'Why the decision is APPROVE or DENY, in plain words', render: reasonCell },
     { label: 'Lane (routing)', td: 'col-lane', w: '135px', title: 'Routing lane, not a decision', render: laneCell },
     { label: 'Confidence', td: 'col-conf', w: '90px', render: confCell },
     { label: 'PAC Decision', td: 'col-pac', w: '100px', title: 'What the PAC team decided on the deal board', render: pacCell }
@@ -162,13 +167,13 @@
       key: 'unreviewed', nav: 'Unreviewed', title: 'Unreviewed',
       navSub: function (c) { return c + ' awaiting review'; },
       subtitle: 'Pending applications at the App Submitted stage, scored with the fit-only framework.',
-      cols: unreviewedCols, kind: 'revised', filters: ['decision', 'lane', 'enrich']
+      cols: unreviewedCols, kind: 'revised', filters: ['decision', 'industry', 'lane', 'enrich']
     },
     {
       key: 'revised', nav: 'All Decisions', title: 'All Decisions',
       navSub: function (c) { return c + ' evaluated applicants'; },
       subtitle: 'Evaluated applicants only. Already-advanced outbound / relationship records are excluded.',
-      cols: allDecisionCols, kind: 'revised', filters: ['decision', 'lane', 'match', 'enrich']
+      cols: allDecisionCols, kind: 'revised', filters: ['decision', 'industry', 'lane', 'match', 'enrich']
     },
     {
       key: 'methodology', nav: 'Methodology', title: 'Methodology',
@@ -232,7 +237,7 @@
     if (existing === state.view && tb.firstChild) { updateCount(d); return; }
     clear(tb); tb.setAttribute('data-view', state.view);
     var search = h('input', {
-      class: 'search', type: 'search', id: 'q', placeholder: 'Search name, email, organization, title…', autocomplete: 'off',
+      class: 'search', type: 'search', id: 'q', placeholder: 'Search name, email, organization, industry, title…', autocomplete: 'off',
       value: state.q
     });
     var t;
@@ -245,6 +250,7 @@
     c.filters.forEach(function (name) {
       var node = null, v = state.f[name];
       if (name === 'decision') node = sel('decision', 'All decisions', [{ value: 'Approved', text: 'Approve' }, { value: 'Denied', text: 'Deny' }], v);
+      if (name === 'industry') node = sel('industry', 'All industries', opts(fx.industries), v);
       if (name === 'lane') node = sel('lane', 'All lanes (routing)', opts(fx.lanes), v);
       if (name === 'match') node = sel('match', 'Bot vs PAC: any', [{ value: 'Match', text: 'Match' }, { value: 'Diff', text: 'Diff' }], v);
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
@@ -382,7 +388,7 @@
   }
   function contactSec(r) {
     return sec('Contact & application', kv([
-      ['Name', r.name], ['Email', r.email], ['Organization', r.organization], ['Title', r.title],
+      ['Name', r.name], ['Email', r.email], ['Organization', r.organization], ['Industry', r.industry || 'Unknown'], ['Title', r.title],
       r.deal_id ? ['Deal ID', r.deal_id] : null
     ].filter(Boolean)));
   }
@@ -539,7 +545,7 @@
     state.selected = r.id;
     Array.prototype.forEach.call(document.querySelectorAll('#tbl tbody tr'), function (x) { x.classList.toggle('sel', x === tr); });
     $('d-title').textContent = r.name || '—';
-    $('d-sub').textContent = [r.email, r.organization].filter(Boolean).join(' · ') || dash(r.title);
+    $('d-sub').textContent = [r.email, r.organization, r.industry && r.industry !== 'Unknown' ? r.industry : ''].filter(Boolean).join(' · ') || dash(r.title);
     var body = $('d-body'); clear(body);
     var kids = drawerRevised(r);
     kids.forEach(function (k) { body.appendChild(k); });

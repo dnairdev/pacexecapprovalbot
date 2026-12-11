@@ -280,6 +280,7 @@ function loadAll() {
       name: s(r.name),
       email: s(r.email),
       organization: s(r.organization),
+      industry: s(r.industry) || 'Unknown',
       title: s(r.stated_title),
       stage: s(r.current_board_stage),
       stage_at_scoring: s(r.stage_at_scoring),
@@ -412,7 +413,7 @@ const DATA = loadAll();
 // View definitions (columns used for CSV export of the filtered view)
 // ---------------------------------------------------------------------------
 const REVISED_COLS = [
-  ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'],
+  ['deal_id', 'Deal ID'], ['name', 'Name'], ['email', 'Email'], ['organization', 'Organization'], ['industry', 'Industry'],
   ['title', 'Title'], ['stage', 'Board Stage'], ['scored_on', 'Scored On'], ['lane', 'Lane'], ['lane_reason', 'Lane Reason'],
   ['decision', 'Decision'], ['recommendation', 'Bot Decision'], ['decision_reason', 'Decision Reason'], ['pac_decision', 'PAC Decision'], ['pac_match', 'Bot vs PAC'], ['pac_override', 'PAC Override'], ['endorsed_override', 'Endorsed → Qualified Lead'], ['endorser', 'Endorser'], ['bot_recommendation', 'Original Fit Call'], ['strength', 'Strength'], ['easy_label', 'Auto Label'], ['confidence', 'Confidence %'],
   ['auto_approve', 'Auto-Approve Ready'], ['gates_failed', 'Gates Failed'],
@@ -433,7 +434,7 @@ const LANES = [
 ];
 
 function searchText(r) {
-  return [r.name, r.email, r.organization, r.title, r.deal_id, r.reason, r.decision_reason, r.lane, r.referrer, r.linkedin_title, r.pac_decision]
+  return [r.name, r.email, r.organization, r.industry, r.title, r.deal_id, r.reason, r.decision_reason, r.lane, r.referrer, r.linkedin_title, r.pac_decision]
     .join(' ').toLowerCase();
 }
 for (const v of Object.values(VIEWS)) for (const r of v.rows) Object.defineProperty(r, '_q', { value: searchText(r), enumerable: false });
@@ -469,6 +470,7 @@ function applyFilters(viewKey, query) {
       if (en === 'outlook_flip' && r.call_outlook !== OUTLOOKS[1]) return false;
       if (en === 'outlook_deny' && r.call_outlook !== OUTLOOKS[2]) return false;
     }
+    if (f('industry') && r.industry !== f('industry')) return false;
     if (f('strength') && r.strength !== f('strength')) return false;
     if (view.kind === 'revised') {
       if (f('lane') && r.lane !== f('lane')) return false;
@@ -533,6 +535,7 @@ function facetsFor(viewKey) {
     lanes: LANES.filter((l) => rows.some((r) => r.lane === l)),
     changes: distinct(rows, 'change'),
     stages: distinct(rows, 'stage'),
+    industries: distinct(rows, 'industry'),
   };
 }
 
