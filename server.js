@@ -72,6 +72,7 @@ function enrichmentFields(r) {
     pre_lane: s(r.pre_enrichment_lane),
     ...wealthFields(r),
     ...docFields(r),
+    ...redFlagFields(r),
   };
 }
 
@@ -79,6 +80,13 @@ function enrichmentFields(r) {
 function safeUrls(v) {
   return s(v).split(/\s*[;,]\s*|\s+/).map((u) => u.trim())
     .filter((u) => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i.test(u)).slice(0, 8);
+}
+// Red-flag report (public sources: criminal, fraud/regulatory, negative press). Blank = not checked yet.
+const RED_FLAG_STATUSES = ['Clear', 'Flag', 'Possible match'];
+function redFlagFields(r) {
+  const v = s(r.red_flag_status).toLowerCase();
+  const status = v === 'flag' ? 'Flag' : v.indexOf('possible') === 0 ? 'Possible match' : v === 'clear' ? 'Clear' : '';
+  return { red_flag_status: status, red_flag_summary: s(r.red_flag_summary), red_flag_sources: safeUrls(r.red_flag_sources) };
 }
 // Auto Deny / Auto Approve label and the framework's own wording (CSV is the source; blank = no label / no quote).
 // Stored in the easy_label column; older values "Easy Deny"/"Easy Approve" map to the Auto names.
@@ -422,6 +430,7 @@ const REVISED_COLS = [
   ['linkedin_title', 'LinkedIn / Web Title'], ['enrichment_status', 'Enrichment Status'], ['identity_flag', 'Contact Note'],
   ['enrichment_notes', 'Enrichment Notes'],
   ['company_market_cap', 'Company Market Cap'], ['company_scale', 'Company Scale'], ['net_worth_estimate', 'Net Worth Estimate'], ['wealth_sources', 'Wealth Sources'], ['doc_quote_text', 'Framework Wording'],
+  ['red_flag_status', 'Red Flags'], ['red_flag_summary', 'Red Flag Summary'], ['red_flag_sources', 'Red Flag Sources'],
 ];
 const VIEWS = {
   unreviewed: { title: 'Unreviewed', rows: DATA.unreviewed, cols: REVISED_COLS, kind: 'revised', file: 'unreviewed' },
@@ -434,7 +443,7 @@ const LANES = [
 ];
 
 function searchText(r) {
-  return [r.name, r.email, r.organization, r.industry, r.title, r.deal_id, r.reason, r.decision_reason, r.lane, r.referrer, r.linkedin_title, r.pac_decision]
+  return [r.name, r.email, r.organization, r.industry, r.title, r.deal_id, r.reason, r.decision_reason, r.lane, r.referrer, r.linkedin_title, r.pac_decision, r.red_flag_summary]
     .join(' ').toLowerCase();
 }
 for (const v of Object.values(VIEWS)) for (const r of v.rows) Object.defineProperty(r, '_q', { value: searchText(r), enumerable: false });
@@ -471,6 +480,10 @@ function applyFilters(viewKey, query) {
       if (en === 'outlook_deny' && r.call_outlook !== OUTLOOKS[2]) return false;
     }
     if (f('industry') && r.industry !== f('industry')) return false;
+    if (f('redflag')) {
+      if (f('redflag') === '__none') { if (r.red_flag_status) return false; }
+      else if (r.red_flag_status !== f('redflag')) return false;
+    }
     if (f('strength') && r.strength !== f('strength')) return false;
     if (view.kind === 'revised') {
       if (f('lane') && r.lane !== f('lane')) return false;

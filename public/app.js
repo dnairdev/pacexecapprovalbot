@@ -147,6 +147,23 @@
     return h('div', { class: 'reason-cell', title: r.decision_reason || '', text: r.decision_reason || '—' });
   }
   function laneCell(r) { return lanePill(r.lane, r.lane_tooltip || r.lane_reason); }
+  function redFlagPill(st, tip) {
+    if (!st) return h('span', { class: 'rf none', title: 'Red-flag check not run yet', text: '—' });
+    var cls = st === 'Flag' ? 'flag' : st === 'Possible match' ? 'maybe' : 'clear';
+    return h('span', { class: 'rf ' + cls, title: tip || st, text: st === 'Possible match' ? 'POSSIBLE' : st.toUpperCase() });
+  }
+  function redFlagCell(r) { return redFlagPill(r.red_flag_status, r.red_flag_summary); }
+  function redFlagSec(r) {
+    if (!r.red_flag_status && !r.red_flag_summary) return null;
+    var kids = [
+      h('div', { class: 'wline' }, [h('span', { class: 'wk', text: 'Status' }), h('span', null, [redFlagPill(r.red_flag_status, '')])]),
+      h('div', { class: 'wline' }, [h('span', { class: 'wk', text: 'Finding' }), h('span', { class: 'wv', text: r.red_flag_summary || 'None found' })])
+    ];
+    var links = srcLinks(r.red_flag_sources);
+    if (links) kids.push(h('div', { class: 'wline' }, [h('span', { class: 'wk', text: 'Sources' }), links]));
+    kids.push(h('div', { class: 'muted wnote', text: 'Free public sources only: news, DOJ and state AG releases, court records, SEC, FINRA BrokerCheck, CFTC, licensing boards, OFAC. A Possible match is a namesake not tied to this applicant; only a Confirmed serious flag affects an Approve.' }));
+    return sec('Red flags', h('div', { class: 'wealth redflags' }, kids));
+  }
 
   var queueCols = [
     { label: 'When', td: 'col-when', w: '85px', render: whenCell },
@@ -155,6 +172,7 @@
     { label: 'Decision', td: 'col-rec', w: '150px', title: 'The bot’s decision: APPROVE or DENY', render: recCell },
     { label: 'Reason', td: 'col-reason', w: '260px', title: 'Why the decision is APPROVE or DENY, in plain words', render: reasonCell },
     { label: 'Lane (routing)', td: 'col-lane', w: '135px', title: 'Routing lane, not a decision', render: laneCell },
+    { label: 'Red flags', td: 'col-rf', w: '100px', title: 'Public-source red-flag check: criminal records, fraud or regulatory actions, negative press', render: redFlagCell },
     { label: 'Confidence', td: 'col-conf', w: '90px', render: confCell },
     { label: 'PAC Decision', td: 'col-pac', w: '100px', title: 'What the PAC team decided on the deal board', render: pacCell }
   ];
@@ -167,13 +185,13 @@
       key: 'unreviewed', nav: 'Unreviewed', title: 'Unreviewed',
       navSub: function (c) { return c + ' awaiting review'; },
       subtitle: 'Pending applications at the App Submitted stage, scored with the fit-only framework.',
-      cols: unreviewedCols, kind: 'revised', filters: ['decision', 'industry', 'lane', 'enrich']
+      cols: unreviewedCols, kind: 'revised', filters: ['decision', 'industry', 'lane', 'redflag', 'enrich']
     },
     {
       key: 'revised', nav: 'All Decisions', title: 'All Decisions',
       navSub: function (c) { return c + ' evaluated applicants'; },
       subtitle: 'Evaluated applicants only. Already-advanced outbound / relationship records are excluded.',
-      cols: allDecisionCols, kind: 'revised', filters: ['decision', 'industry', 'lane', 'match', 'enrich']
+      cols: allDecisionCols, kind: 'revised', filters: ['decision', 'industry', 'lane', 'redflag', 'match', 'enrich']
     },
     {
       key: 'methodology', nav: 'Methodology', title: 'Methodology',
@@ -252,6 +270,7 @@
       if (name === 'decision') node = sel('decision', 'All decisions', [{ value: 'Approved', text: 'Approve' }, { value: 'Denied', text: 'Deny' }], v);
       if (name === 'industry') node = sel('industry', 'All industries', opts(fx.industries), v);
       if (name === 'lane') node = sel('lane', 'All lanes (routing)', opts(fx.lanes), v);
+      if (name === 'redflag') node = sel('redflag', 'Red flags: any', [{ value: 'Flag', text: 'Flag' }, { value: 'Possible match', text: 'Possible match' }, { value: 'Clear', text: 'Clear' }, { value: '__none', text: 'Not checked' }], v);
       if (name === 'match') node = sel('match', 'Bot vs PAC: any', [{ value: 'Match', text: 'Match' }, { value: 'Diff', text: 'Diff' }], v);
       if (name === 'enrich') node = sel('enrich', 'Referral / Enrichment: All', [
         { value: 'has_ref', text: 'Has Referrer' }, { value: 'missing_ref', text: 'Missing Referrer' },
@@ -516,6 +535,8 @@
       ]));
     }
     kids.push(sec('Routing & gate', h('div', { class: 'compare' }, routeKids)));
+    var rfSec = redFlagSec(r);
+    if (rfSec) kids.push(rfSec);
     var dsec = docSec(r);
     if (dsec) kids.push(dsec);
     var wsec = wealthSec(r);

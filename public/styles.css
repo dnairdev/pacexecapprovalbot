@@ -394,3 +394,11 @@ td.col-ind { overflow: visible; white-space: normal; }
 .why-reason.deny { border-left-color: #dc2626; }
 .why-reason-t { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
 .why-reason-p { margin: 0; font-size: 14px; line-height: 1.5; }
+
+.rf { display: inline-block; white-space: nowrap; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid transparent; }
+.rf.flag { color: #fca5a5; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.4); }
+.rf.maybe { color: #fcd34d; background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.35); }
+.rf.clear { color: #a1a1aa; background: rgba(161,161,170,.10); border-color: rgba(161,161,170,.28); }
+.rf.none { color: var(--muted); border: 0; padding: 0; font-weight: 400; font-size: 14px; }
+.redflags .wv { color: #e4e4e7; }
+.redflags .rf { font-size: 11px; }
